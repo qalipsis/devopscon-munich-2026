@@ -1,0 +1,161 @@
+# Core stack: Kafka, PostgreSQL and the workshop services.
+# Start with the observability file too (see scripts/up.sh):
+#   docker compose -f compose.yaml -f compose.observability.yaml up -d
+name: workshop
+
+x-service-env: &service-env
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  CHAOS_TOKEN: ${CHAOS_TOKEN:-}
+  INFLUX_URL: ${INFLUX_URL:-http://influxdb:8086}
+  INFLUX_TOKEN: ${INFLUX_TOKEN:-}
+  INFLUX_ORG: ${INFLUX_ORG:-qalipsis}
+  INFLUX_BUCKET: ${INFLUX_BUCKET:-workshop}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4317}
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
+
+services:
+  kafka:
+    image: ${KAFKA_IMAGE:-apache/kafka-native:4.1.2}
+    mem_limit: 640m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:9094:9094"
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-d29ya3Nob3AtcGxhdGZvcm0}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://${WORKSHOP_HOST:-localhost}:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LOG_DIRS: /home/appuser/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_SEGMENT_BYTES: 67108864
+      KAFKA_LOG_RETENTION_MS: ${KAFKA_RETENTION_MS:-86400000}
+      # kafka-native ignores KAFKA_HEAP_OPTS; KAFKA_OPTS goes to the native binary.
+      KAFKA_OPTS: -Xmx384m
+    volumes:
+      # The image owns /home/appuser, so the new volume gets the same owner.
+      - kafka-data:/home/appuser
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  # One-shot job. kafka-native has no CLI tools, so the JVM image creates the topics.
+  kafka-init:
+    image: ${KAFKA_TOOLS_IMAGE:-apache/kafka:4.1.2}
+    mem_limit: 256m
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx128m
+      ORDERS_RETENTION_MS: ${KAFKA_ORDERS_RETENTION_MS:-3600000}
+      RETENTION_MS: ${KAFKA_RETENTION_MS:-86400000}
+    entrypoint: ["/bin/bash", "/init/create-topics.sh"]
+    volumes:
+      - ./kafka/create-topics.sh:/init/create-topics.sh:ro
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:18}
+    mem_limit: 512m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:5432:5432"
+    environment:
+      POSTGRES_DB: workshop
+      POSTGRES_USER: ${POSTGRES_USER:-workshop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      TELEGRAF_PG_PASSWORD: ${TELEGRAF_PG_PASSWORD:-}
+      POSTGRES_READER_PASSWORD: ${POSTGRES_READER_PASSWORD:-}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=50
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d workshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Native distroless image: no shell, so no healthcheck here.
+  ingest-service:
+    image: ${INGEST_IMAGE:-ghcr.io/qalipsis/workshop-platform-ingest:latest}
+    mem_limit: 192m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8081:8081"
+    environment:
+      <<: *service-env
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  persister-service:
+    image: ${PERSISTER_IMAGE:-ghcr.io/qalipsis/workshop-platform-persister:latest}
+    mem_limit: 256m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8082:8082"
+    environment:
+      <<: *service-env
+      DATASOURCES_DEFAULT_URL: jdbc:postgresql://postgres:5432/workshop
+      DATASOURCES_DEFAULT_USERNAME: ${POSTGRES_USER:-workshop}
+      DATASOURCES_DEFAULT_PASSWORD: ${POSTGRES_PASSWORD:-}
+      PERSISTER_POOL_MAX: ${PERSISTER_POOL_MAX:-10}
+      PERSISTER_POOL_TIMEOUT_MS: ${PERSISTER_POOL_TIMEOUT_MS:-2000}
+      PERSISTER_CONSUMER_THREADS: ${PERSISTER_CONSUMER_THREADS:-6}
+      # Time each INSERT holds its connection, like a query on a real database server. Sets the capacity
+      # of the persister to about consumers / query time, on every laptop.
+      PERSISTER_QUERY_TIME: ${PERSISTER_QUERY_TIME:-15ms}
+      # Number of retries: 4 retries = 5 attempts.
+      PERSISTER_RETRY_ATTEMPTS: ${PERSISTER_RETRY_ATTEMPTS:-4}
+      PERSISTER_RETRY_BASE_DELAY: ${PERSISTER_RETRY_BASE_DELAY:-100ms}
+      PERSISTER_RETRY_MULTIPLIER: ${PERSISTER_RETRY_MULTIPLIER:-2}
+      # Cap on the sum of all retry delays of one record.
+      PERSISTER_RETRY_MAX_DELAY: ${PERSISTER_RETRY_MAX_DELAY:-10s}
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  chaos-board:
+    image: ${CHAOS_BOARD_IMAGE:-ghcr.io/qalipsis/workshop-platform-chaos-board:latest}
+    mem_limit: 32m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8080:8080"
+    depends_on:
+      - ingest-service
+      - persister-service
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  kafka-data:
+  postgres-data:

@@ -1,0 +1,2 @@
+{{- /* A value of the settings inside text: {{< var host >}}. */ -}}
+<span data-var="{{ .Get 0 }}">{{ cond (eq (.Get 0) "host") "localhost" "" }}</span>

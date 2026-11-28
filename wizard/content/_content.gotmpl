@@ -1,0 +1,23 @@
+{{/* Turns data/workshop.yaml and units/*.md into the pages of the wizard. */}}
+{{ $w := hugo.Data.workshop }}
+{{ range $b := $w.blocks }}
+  {{ $.AddPage (dict "kind" "section" "path" $b.id "title" $b.title
+      "params" (dict "uid" (printf "%v.intro" $b.number) "pageKind" "intro" "block" $b.number)) }}
+  {{ range $i, $u := $b.units }}
+    {{ $file := printf "units/%s.md" $u.id }}
+    {{ $raw := os.ReadFile $file }}
+    {{ $m := findRESubmatch `(?s)\A---\n(.*?)\n---\n(.*)\z` $raw 1 }}
+    {{ if not $m }}{{ errorf "%s must start with a front matter between two lines '---'" $file }}{{ end }}
+    {{ $fm := (index $m 0 1) | transform.Unmarshal (dict "format" "yaml") }}
+    {{ $params := merge $fm (dict "uid" $u.id "pageKind" $u.kind "block" $b.number "tag" ($u.tag | default "")
+        "minutes" $u.minutes "optional" ($u.optional | default false)) }}
+    {{ $.AddPage (dict "kind" "page" "path" (printf "%s/%s" $b.id (replace $u.id "." "-")) "title" $u.title
+        "weight" (add (mul $b.number 100) $i 1)
+        "content" (dict "mediaType" "text/markdown" "value" (index $m 0 2)) "params" $params) }}
+  {{ end }}
+  {{ $.AddPage (dict "kind" "page" "path" (printf "%s/conclusion" $b.id) "title" "Conclusion" "weight" (add (mul $b.number 100) 99)
+      "params" (dict "uid" (printf "%v.conclusion" $b.number) "pageKind" "conclusion" "block" $b.number)) }}
+{{ end }}
+{{ $.AddPage (dict "kind" "page" "path" "poll" "title" $w.poll.title "weight" 9999
+    "content" (dict "mediaType" "text/markdown" "value" (os.ReadFile "units/poll.md"))
+    "params" (dict "uid" "poll" "pageKind" "poll" "minutes" $w.poll.minutes)) }}

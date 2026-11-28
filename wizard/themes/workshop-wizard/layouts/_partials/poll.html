@@ -1,0 +1,41 @@
+{{- $w := hugo.Data.workshop -}}
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+<header class="page-head">
+  <p class="eyebrow">{{ $w.event }}</p>
+  <h1>{{ .Title }}</h1>
+  <div class="goal"><span class="label">{{ T "poll" }}</span><p>Two minutes, anonymous. You can come back to this page and change your answers until the poll closes.</p></div>
+</header>
+<form class="card sec sec-record poll" data-poll novalidate>
+  <h2 class="label">{{ T "poll" }}</h2>
+  {{- range $q := $w.pollQuestions }}
+  <fieldset class="question" data-question="{{ $q.code }}" data-type="{{ $q.type }}"{{ if $q.onlyWhenBypassed }} data-only-when-bypassed hidden{{ end }}>
+    <legend>{{ $q.text }}</legend>
+    {{- if eq $q.type "rating" }}
+    <div class="rating">
+      {{ with index ($q.labels | default slice) 0 }}<span class="muted">{{ . }}</span>{{ end }}
+      {{ range seq ($q.min | default 1) ($q.max | default 5) }}<label class="rating-option"><input type="radio" name="{{ $q.code }}" value="{{ . }}"><span>{{ . }}</span></label>{{ end }}
+      {{ with index ($q.labels | default slice) 1 }}<span class="muted">{{ . }}</span>{{ end }}
+    </div>
+    {{- else if eq $q.type "text" }}
+    <textarea name="{{ $q.code }}" rows="3" maxlength="{{ $q.max | default 2000 }}"></textarea>
+    {{- else }}
+      {{- $options := $q.options -}}
+      {{- if eq $q.options "units" -}}
+        {{- $options = slice -}}
+        {{- range $seq }}{{ if in (slice "exercise" "worksheet" "discussion") .kind }}{{ $options = $options | append (dict "code" .uid "text" .label) }}{{ end }}{{ end -}}
+      {{- end }}
+    <div class="options{{ if gt (len $options) 4 }} options-column{{ end }}">
+      {{ range $options }}<label class="option"><input type="{{ cond (eq $q.type "multi") "checkbox" "radio" }}" name="{{ $q.code }}" value="{{ .code }}"> <span>{{ .text }}</span></label>{{ end }}
+    </div>
+    {{- end }}
+  </fieldset>
+  {{- end }}
+  <div class="poll-foot">
+    <p class="hint" data-poll-status></p>
+    <button class="btn btn-primary" type="submit">Send</button>
+  </div>
+</form>
+<div class="thanks" data-poll-thanks hidden>
+  <p><strong>Thank you.</strong> Your answers are saved. You can change them here until the poll closes.</p>
+</div>
+<div class="prose wrap-up">{{ .Content }}</div>

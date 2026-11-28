@@ -1,0 +1,22 @@
+goal: Goal
+start: Start
+do: Do
+observe: Observe
+record: Record
+takeaway: Takeaway
+stuck: Stuck?
+completed: Completed
+bypass: Bypass
+continue: Continue
+previous: Previous
+next: Next
+copy: Copy
+copied: Copied
+open: Open
+expected: Expected
+settings: Settings
+poll: Review poll
+introduction: Introduction
+conclusion: Conclusion
+optional: Optional
+catchUp: "Catch up: this command brings the state of the next unit."

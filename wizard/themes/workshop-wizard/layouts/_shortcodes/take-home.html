@@ -1,0 +1,8 @@
+{{- /* One button that downloads everything the attendee produced as one Markdown file: gate sentence, worksheet,
+       checklist and the gate.env built from it. The gate.env of the repository is the base of the last one. */ -}}
+{{- $w := hugo.Data.workshop -}}
+<div class="take-home" data-take-home data-title="{{ $w.title }} · {{ $w.event }}" data-file="{{ $w.wizard }}.md">
+<template>{{ replace (htmlEscape (resources.Get "repo/gate.env").Content) "\n" "&#10;" | safeHTML }}</template>
+<button class="btn btn-primary" type="button" data-action="export-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download everything (Markdown)</button>
+<p class="hint">Your gate sentence and worksheet, your checklist and your <code>gate.env</code>, in one file. They are kept only in this browser: download them before you leave.</p>
+</div>

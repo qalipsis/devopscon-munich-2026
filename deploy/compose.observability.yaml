@@ -1,0 +1,137 @@
+# Observability stack: InfluxDB 2, Telegraf, kafka-exporter and Jaeger v2.
+# Always used together with compose.yaml.
+
+services:
+  influxdb:
+    image: ${INFLUXDB_IMAGE:-influxdb:2.7}
+    mem_limit: 768m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_ADMIN_USER:-admin}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_ADMIN_PASSWORD:-}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-qalipsis}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-workshop}
+      DOCKER_INFLUXDB_INIT_RETENTION: 30d
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-}
+      # Read by the influx CLI, so "docker compose exec influxdb influx ..." works without flags.
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-}
+      INFLUX_ORG: ${INFLUX_ORG:-qalipsis}
+      INFLUX_BUCKET_NAME: ${INFLUX_BUCKET:-workshop}
+      INFLUX_WORKSHOP_PASSWORD: ${INFLUX_WORKSHOP_PASSWORD:-}
+      # Memory budget (docs/observability.md).
+      INFLUXD_STORAGE_CACHE_MAX_MEMORY_SIZE: "67108864"
+      INFLUXD_STORAGE_CACHE_SNAPSHOT_MEMORY_SIZE: "16777216"
+      INFLUXD_QUERY_MEMORY_BYTES: "134217728"
+      INFLUXD_QUERY_MAX_MEMORY_BYTES: "536870912"
+      INFLUXD_QUERY_CONCURRENCY: "4"
+      INFLUXD_QUERY_QUEUE_SIZE: "16"
+      GOMEMLIMIT: 640MiB
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - influxdb-config:/etc/influxdb2
+      - ./influxdb/init.d:/docker-entrypoint-initdb.d:ro
+      - ./influxdb/templates:/workshop/templates:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  kafka-exporter:
+    image: ${KAFKA_EXPORTER_IMAGE:-danielqsj/kafka-exporter:v1.11.0}
+    mem_limit: 64m
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:9308:9308"
+    command:
+      - --kafka.server=kafka:9092
+      - --kafka.version=3.9.0
+    environment:
+      GOMEMLIMIT: 48MiB
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9308/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  telegraf:
+    image: ${TELEGRAF_IMAGE:-telegraf:1.39}
+    mem_limit: 128m
+    restart: unless-stopped
+    # The Docker socket belongs to group DOCKER_GID (0 on Docker Desktop).
+    # The image entrypoint drops group 0 when it starts as root, so set the user here.
+    user: "telegraf:${DOCKER_GID:-0}"
+    command: ["telegraf", "--config", "/etc/telegraf/telegraf.conf", "--config-directory", "/etc/telegraf/telegraf.d"]
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-}
+      INFLUX_ORG: ${INFLUX_ORG:-qalipsis}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-workshop}
+      TELEGRAF_PG_PASSWORD: ${TELEGRAF_PG_PASSWORD:-}
+      GOMEMLIMIT: 100MiB
+    volumes:
+      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+      # Telegraf loads only *.conf files from telegraf.d.
+      - ./telegraf/pg-queries.toml:/etc/telegraf/telegraf.d/pg-queries.conf:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      influxdb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka-exporter:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+  jaeger:
+    image: ${JAEGER_IMAGE:-jaegertracing/jaeger:2.23.0}
+    mem_limit: 384m
+    restart: unless-stopped
+    command: ["--config", "/etc/jaeger/config.yaml"]
+    ports:
+      - "0.0.0.0:16686:16686"
+      - "0.0.0.0:4317:4317"
+      - "0.0.0.0:4318:4318"
+    environment:
+      GOMEMLIMIT: 320MiB
+    volumes:
+      - ./jaeger/config.yaml:/etc/jaeger/config.yaml:ro
+      # The image has /var/tmp world-writable, so the new volume is writable by the jaeger user.
+      - jaeger-data:/var/tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # The services start after the observability backends are healthy.
+  ingest-service:
+    depends_on:
+      influxdb:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+
+  persister-service:
+    depends_on:
+      influxdb:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+
+volumes:
+  influxdb-data:
+  influxdb-config:
+  jaeger-data:

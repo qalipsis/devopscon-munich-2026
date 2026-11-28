@@ -1,0 +1,20 @@
+{{- /* The checklist lines given in .lines, read-only; wizard.js fills the values kept in this browser. */ -}}
+<div class="table-wrap">
+<table class="ledger">
+  <thead><tr><th scope="col">#</th><th scope="col">Signal</th><th scope="col">Measured</th><th scope="col">Threshold</th><th scope="col">Key in <code>gate.env</code></th></tr></thead>
+  <tbody>
+  {{- range hugo.Data.ledger.lines }}{{ if in $.lines .line }}
+    <tr data-ledger-row="{{ .line }}">
+      <td>{{ .line }}</td>
+      <td>{{ .signal }}</td>
+      <td class="num" data-ledger-value="measured">—</td>
+      <td class="num" data-ledger-value="threshold">{{ if eq .bound "zero" }}0{{ else if eq .bound "none" }}<span class="muted">counts only</span>{{ else }}—{{ end }}</td>
+      <td>{{ with .key }}<code>{{ . }}</code>{{ else }}{{ with .caps }}<code>{{ . }}</code> <span class="muted">stays below</span>{{ else }}<span class="muted">—</span>{{ end }}{{ end }}</td>
+    </tr>
+  {{- end }}{{ end }}
+  </tbody>
+</table>
+</div>
+<div class="row-actions">
+  <button class="btn btn-outlined btn-small" type="button" data-action="export-ledger">Download the checklist (Markdown)</button>
+</div>

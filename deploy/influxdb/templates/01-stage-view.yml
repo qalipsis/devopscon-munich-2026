@@ -1,0 +1,545 @@
+# Generated layout; edit freely. Applied by deploy/influxdb/init.d/30-templates.sh.
+apiVersion: influxdata.com/v2alpha1
+kind: Dashboard
+metadata:
+  name: workshop-stage-view
+spec:
+  name: "Stage view"
+  description: "Big screen view for the projector. Use presentation mode."
+  charts:
+    - kind: Single_Stat
+      name: "Orders persisted /s"
+      xPos: 0
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 1
+      suffix: " /s"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "orders_persisted" and r._field == "value")
+              |> group()
+              |> aggregateWindow(every: 10s, fn: sum, createEmpty: false)
+              |> last()
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 10.0}))
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Consumer lag"
+      xPos: 2
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 0
+      suffix: " records"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "kafka_consumergroup_lag" and r._field == "gauge" and r.consumergroup == "persister")
+              |> last()
+              |> group()
+              |> sum()
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Pool active"
+      xPos: 4
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 0
+      suffix: ""
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "hikaricp_connections_active" and r._field == "value")
+              |> group()
+              |> last()
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Pool pending"
+      xPos: 6
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 0
+      suffix: ""
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "hikaricp_connections_pending" and r._field == "value")
+              |> group()
+              |> last()
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "HTTP p99"
+      xPos: 8
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 0
+      suffix: " ms"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "http_server_requests_percentile" and r._field == "value" and r.phi == "0.99")
+              |> group()
+              |> last()
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "DLQ /s"
+      xPos: 10
+      yPos: 0
+      width: 2
+      height: 2
+      decimalPlaces: 1
+      suffix: " /s"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "persist_dlq" and r._field == "value")
+              |> group()
+              |> aggregateWindow(every: 10s, fn: sum, createEmpty: false)
+              |> last()
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 10.0}))
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Ingest rate (req/s)"
+      xPos: 0
+      yPos: 2
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "req/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "http_server_requests" and r._field == "count" and r.service == "ingest-service")
+              |> group(columns: ["service"])
+              |> aggregateWindow(every: 10s, fn: sum, createEmpty: false)
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 10.0}))
+              |> yield(name: "result")
+    - kind: Xy
+      name: "HTTP p99 (ms)"
+      xPos: 4
+      yPos: 2
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "http_server_requests_percentile" and r._field == "value" and r.phi == "0.99" and r.service == "ingest-service")
+              |> group(columns: ["phi"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Consumer lag, group persister (records)"
+      xPos: 0
+      yPos: 5
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "records"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "kafka_consumergroup_lag" and r._field == "gauge" and r.consumergroup == "persister")
+              |> group(columns: ["consumergroup", "topic"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> group(columns: ["consumergroup", "topic", "_time"])
+              |> sum()
+              |> group(columns: ["consumergroup", "topic"])
+              |> yield(name: "result")
+    - kind: Xy
+      name: "DLQ rate (records/s)"
+      xPos: 4
+      yPos: 5
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "records/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "persist_dlq" and r._field == "value")
+              |> group(columns: ["service"])
+              |> aggregateWindow(every: 10s, fn: sum, createEmpty: false)
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 10.0}))
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Pool active / pending"
+      xPos: 8
+      yPos: 5
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "connections"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => (r._measurement == "hikaricp_connections_active" or r._measurement == "hikaricp_connections_pending") and r._field == "value")
+              |> group(columns: ["_measurement"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Service CPU (%)"
+      xPos: 0
+      yPos: 8
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "%"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_cpu" and r._field == "usage_percent" and r.cpu == "cpu-total" and (r["com.docker.compose.service"] == "ingest-service" or r["com.docker.compose.service"] == "persister-service"))
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Service memory (bytes)"
+      xPos: 4
+      yPos: 8
+      width: 4
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_mem" and r._field == "usage" and (r["com.docker.compose.service"] == "ingest-service" or r["com.docker.compose.service"] == "persister-service"))
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Chaos effective levels"
+      xPos: 8
+      yPos: 8
+      width: 4
+      height: 3
+      geom: step
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "level"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "chaos_channel" and r._field == "effective")
+              |> group(columns: ["channel"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> yield(name: "result")

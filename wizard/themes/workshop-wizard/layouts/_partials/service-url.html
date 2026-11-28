@@ -1,0 +1,4 @@
+{{- /* The default URL of a service (localhost); wizard.js rewrites it with the host and token of the settings. */ -}}
+{{- $s := index hugo.Data.workshop.services .service -}}
+{{- if not $s }}{{ errorf "Unknown service %q: add it to data/workshop.yaml" .service }}{{ end -}}
+{{- return printf "http://localhost:%v%s" $s.port (.path | default $s.path | default "/") -}}

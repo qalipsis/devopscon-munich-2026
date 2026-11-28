@@ -1,0 +1,8 @@
+{{ define "main" }}
+<header class="page-head">
+  <p class="eyebrow">{{ hugo.Data.workshop.event }}</p>
+  <h1>{{ .Title | default hugo.Data.workshop.title }}</h1>
+  {{ with .Params.goal }}<div class="goal"><span class="label">{{ T "goal" }}</span><p>{{ . | markdownify }}</p></div>{{ end }}
+</header>
+<div class="prose">{{ .Content }}</div>
+{{ end }}

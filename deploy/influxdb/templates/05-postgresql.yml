@@ -1,0 +1,306 @@
+# Generated layout; edit freely. Applied by deploy/influxdb/init.d/30-templates.sh.
+apiVersion: influxdata.com/v2alpha1
+kind: Dashboard
+metadata:
+  name: workshop-postgresql
+spec:
+  name: "PostgreSQL"
+  description: "Transactions, connections, locks, top statements and cache hits."
+  charts:
+    - kind: Xy
+      name: "Transactions /s"
+      xPos: 0
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "tx/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "postgresql" and (r._field == "xact_commit" or r._field == "xact_rollback") and r.db == "workshop")
+              |> group(columns: ["_field"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Connections by state"
+      xPos: 6
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "connections"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "pg_activity" and r._field == "connections")
+              |> group(columns: ["state"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Waiting locks by mode"
+      xPos: 0
+      yPos: 3
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "locks"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "pg_locks" and r._field == "waiting")
+              |> group(columns: ["mode"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Top statements by mean time (ms)"
+      note: "Hover a line to see the queryid. Query text is in field 'query'."
+      noteOnEmpty: true
+      xPos: 6
+      yPos: 3
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "pg_statements" and r._field == "mean_exec_time")
+              |> group(columns: ["query"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Block reads vs cache hits /s"
+      xPos: 0
+      yPos: 6
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "blocks/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "postgresql" and (r._field == "blks_hit" or r._field == "blks_read") and r.db == "workshop")
+              |> group(columns: ["_field"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Cache hit ratio (%)"
+      xPos: 6
+      yPos: 6
+      width: 3
+      height: 2
+      decimalPlaces: 1
+      suffix: " %"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "postgresql" and (r._field == "blks_hit" or r._field == "blks_read") and r.db == "workshop")
+              |> last()
+              |> pivot(rowKey: ["db"], columnKey: ["_field"], valueColumn: "_value")
+              |> map(fn: (r) => ({_time: r._time, _value: 100.0 * float(v: r.blks_hit) / float(v: r.blks_hit + r.blks_read + 1)}))
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Backends"
+      xPos: 9
+      yPos: 6
+      width: 3
+      height: 2
+      decimalPlaces: 0
+      suffix: ""
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "postgresql" and r._field == "numbackends" and r.db == "workshop")
+              |> group()
+              |> last()
+              |> yield(name: "result")

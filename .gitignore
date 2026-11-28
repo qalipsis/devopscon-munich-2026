@@ -1,0 +1,25 @@
+# Local secrets and state of the sandbox.
+deploy/.env
+
+# Gradle
+.gradle/
+build/
+scenarios/.gradle/
+scenarios/build/
+scenarios/qalipsis.log
+
+# Reports produced by the gate
+reports/
+
+.DS_Store
+.idea/
+
+# Secrets handed to the local pipeline run by ./gate-ci.sh
+.act.secrets
+
+# The wizard: the tracking token of this laptop, the built site, the worktree it is served from
+wizard/static/tracking.js
+wizard/public/
+wizard/resources/
+wizard/.hugo_build.lock
+.wizard/

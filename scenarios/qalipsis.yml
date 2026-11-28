@@ -1,0 +1,59 @@
+# QALIPSIS configuration for the workshop scenarios.
+# QALIPSIS reads this file from the working folder when a run task starts.
+# You can override every key with -P<key>=<value> (keys starting with "workshop.")
+# or with an environment variable (workshop.host -> WORKSHOP_HOST).
+
+workshop:
+  host: localhost
+  # One address of InfluxDB for the meters, the events and the consumer lag read by the scenarios.
+  # In a container of the Compose network, ./gate.sh sets it to the service name: workshop.host does not
+  # name InfluxDB there.
+  influx:
+    url: http://${workshop.host}:8086
+
+campaign:
+  # Time between the start of the campaign and the first minion.
+  # The Kafka consumers need it to join their group before the first order is sent.
+  start-offset: 5s
+  configuration:
+    validation:
+      # One minion per order: 30 000 allows 500 orders/s for 60 s. Keep it equal to MAX_MINIONS of Steps.kt.
+      max-minions-count: 30000
+
+logging:
+  console: true
+  root: WARN
+  level:
+    io.qalipsis: INFO
+
+# Meters (request rates, latencies, gates) go to the InfluxDB of the workshop.
+meters:
+  export:
+    enabled: true
+    # Publish every 2 s (default 5 s), so the dashboards follow the board changes almost live.
+    campaign-step: PT2S
+    timer:
+      percentiles: [ 50.0, 95.0, 99.0 ]
+    influxdb:
+      enabled: ${workshop.influx.enabled:true}
+      url: ${workshop.influx.url}
+      org: qalipsis
+      bucket: workshop
+      # The QALIPSIS InfluxDB publishers log in with a user name and a password, not with a token.
+      user-name: ${workshop.influx.user:workshop}
+      password: ${workshop.influx.password:}
+
+# Events (failures, DLQ records) go to the same bucket.
+events:
+  root: WARN
+  export:
+    enabled: true
+    influxdb:
+      enabled: ${workshop.influx.enabled:true}
+      url: ${workshop.influx.url}
+      org: qalipsis
+      bucket: workshop
+      username: ${workshop.influx.user:workshop}
+      password: ${workshop.influx.password:}
+      # Flush every 2 s (default 10 s).
+      linger-period: PT2S

@@ -1,0 +1,7 @@
+{{- /* Links of the content: an external one opens in a new tab, so the wizard stays open in its own. */ -}}
+{{- $url := urls.Parse .Destination -}}
+{{- $external := in (slice "http" "https") $url.Scheme -}}
+<a href="{{ .Destination | safeURL }}"
+  {{- with .Title }} title="{{ . }}"{{ end }}
+  {{- if $external }} target="_blank" rel="noopener"{{ end }}>{{ .Text }}</a>
+{{- /* chomp trailing newline */ -}}

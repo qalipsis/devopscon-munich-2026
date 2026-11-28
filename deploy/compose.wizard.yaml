@@ -1,0 +1,53 @@
+# The attendee wizard (wizard/), served by Hugo on http://localhost:1313, next to the sandbox; and, for the
+# presenter, the same pages for the whole room on port 1314 (profile "room").
+# ./up.sh mounts a worktree of the branch main (WIZARD_SOURCE), so a git checkout of a unit tag never
+# changes the page being read.
+services:
+  wizard:
+    image: ${WIZARD_IMAGE:-ghcr.io/gohugoio/hugo:v0.167.0}
+    restart: unless-stopped
+    mem_limit: 256m
+    command: [server, --source, /src/wizard, --destination, /tmp/public, --bind, 0.0.0.0, --port, "1313", --noBuildLock, --cacheDir, /tmp/hugo]
+    environment:
+      HUGO_WIZARD_VERSION: ${WIZARD_VERSION:-dev}
+    volumes:
+      - ${WIZARD_SOURCE:-..}:/src:ro
+    ports:
+      - "127.0.0.1:1313:1313"
+
+  # The wizard for the room, started by the presenter with WORKSHOP_ROOM=on ./up.sh: attendees without Docker
+  # open http://<presenter address>:1314. Built once from the same worktree of main, without the tracking
+  # token of the presenter's laptop (otherwise the whole room would count as one attendee), and served by
+  # nginx on every network interface.
+  wizard-room-build:
+    image: ${WIZARD_IMAGE:-ghcr.io/gohugoio/hugo:v0.167.0}
+    profiles: [room]
+    restart: "no"
+    # Root, to write into the fresh volume; the source stays read-only.
+    user: "0:0"
+    entrypoint: [/bin/sh, -c]
+    command:
+      - >-
+        hugo --source /src/wizard --destination /site --cleanDestinationDir --noBuildLock --cacheDir /tmp/hugo --logLevel warn
+        && printf '// The room wizard sends no tracking.\nwindow.WORKSHOP_TRACKING = null;\n' > /site/tracking.js
+    environment:
+      HUGO_WIZARD_VERSION: ${WIZARD_VERSION:-dev}
+    volumes:
+      - ${WIZARD_SOURCE:-..}:/src:ro
+      - wizard-room-site:/site
+
+  wizard-room:
+    image: ${WIZARD_ROOM_IMAGE:-nginx:1.29.3-alpine}
+    profiles: [room]
+    restart: unless-stopped
+    mem_limit: 64m
+    volumes:
+      - wizard-room-site:/usr/share/nginx/html:ro
+    ports:
+      - "0.0.0.0:1314:80"
+    depends_on:
+      wizard-room-build:
+        condition: service_completed_successfully
+
+volumes:
+  wizard-room-site:

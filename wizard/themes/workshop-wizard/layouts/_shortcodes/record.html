@@ -1,0 +1,16 @@
+{{- /* Checklist form for the given lines: Measured, Threshold, margin. */ -}}
+{{- $lines := apply (split (.Get "lines") ",") "int" "." -}}
+<section class="card sec sec-record"><h2 class="label">{{ T "record" }}</h2>
+{{- with .Inner }}<div class="sec-text">{{ . | $.Page.RenderString (dict "display" "block") }}</div>{{ end -}}
+<div class="ledger-form">
+{{- range hugo.Data.ledger.lines }}{{ if in $lines .line -}}
+<div class="ledger-line" data-ledger-line="{{ .line }}" data-bound="{{ .bound }}" data-unit="{{ .unit }}">
+<div class="ledger-signal"><span class="ledger-no">{{ .line }}</span><span>{{ .signal }}</span>{{ with .key }}<code>{{ . }}</code>{{ end }}{{ with .caps }}<code>{{ . }}</code> <span class="muted">stays below</span>{{ end }}</div>
+<label class="field"><span>Measured</span><span class="input-unit"><input type="number" min="0" step="any" inputmode="decimal" name="measured"><span>{{ partial "unit-label.html" .unit }}</span></span></label>
+{{- if eq .bound "zero" }}<div class="field"><span>Threshold</span><span class="fixed">0 <span class="muted">always</span></span></div>
+{{- else if eq .bound "none" }}<div class="field"><span>Threshold</span><span class="fixed muted">counts only</span></div>
+{{- else }}<label class="field"><span>Threshold</span><span class="input-unit"><input type="number" min="0" step="any" inputmode="decimal" name="threshold"><span>{{ partial "unit-label.html" .unit }}</span></span></label>{{ end }}
+<p class="ledger-check" data-ledger-check aria-live="polite"></p>
+</div>
+{{- end }}{{ end -}}
+</div></section>

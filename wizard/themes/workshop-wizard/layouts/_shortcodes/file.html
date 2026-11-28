@@ -1,0 +1,11 @@
+{{- /* A file of the repository, read at build time, with the given lines (from-to) marked. */ -}}
+{{- $path := .Get "path" -}}
+{{- $res := resources.Get (printf "repo/%s" $path) -}}
+{{- if not $res }}{{ errorf "%s: %s is not in the repository, or not mounted in hugo.toml" .Position $path }}{{ end -}}
+{{- $text := $res.Content -}}
+{{- $marks := slice -}}
+{{- with .Get "lines" }}{{ range split . "," }}{{ $r := split . "-" }}{{ $marks = $marks | append (printf "%s-%s" (index $r 0) (index $r (sub (len $r) 1))) }}{{ end }}{{ end -}}
+{{- $lang := strings.TrimPrefix "." (path.Ext $path) -}}
+<figure class="file"><figcaption><code>{{ $path }}</code></figcaption>
+{{- replace (highlight $text (cond (eq $lang "yml") "yaml" $lang) (printf "linenos=table,hl_lines=%s" (delimit $marks " "))) "\n" "&#10;" | safeHTML -}}
+</figure>

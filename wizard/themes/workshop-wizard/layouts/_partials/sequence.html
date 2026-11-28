@@ -1,0 +1,13 @@
+{{- /* Every page of the wizard, in reading order: welcome, per block its introduction, units and
+       conclusion, then the poll. Each entry: uid, title, label, page, kind, block, optional, tag, minutes. */ -}}
+{{- $w := hugo.Data.workshop -}}
+{{- $seq := slice (dict "uid" "welcome" "title" $w.welcome.title "label" $w.welcome.title "page" site.Home "kind" "welcome" "block" 0 "optional" false "tag" "" "minutes" $w.welcome.minutes) -}}
+{{- range $b := $w.blocks -}}
+  {{- $seq = $seq | append (dict "uid" (printf "%v.intro" $b.number) "title" (printf "Block %v · %s" $b.number $b.title) "label" (T "introduction") "page" (site.GetPage $b.id) "kind" "intro" "block" $b.number "optional" false "tag" "" "minutes" 0) -}}
+  {{- range $b.units -}}
+    {{- $seq = $seq | append (dict "uid" .id "title" .title "label" (printf "%s %s" .id .title) "page" (site.GetPage (printf "%s/%s" $b.id (replace .id "." "-"))) "kind" .kind "block" $b.number "optional" (.optional | default false) "tag" (.tag | default "") "minutes" .minutes) -}}
+  {{- end -}}
+  {{- $seq = $seq | append (dict "uid" (printf "%v.conclusion" $b.number) "title" (printf "Block %v · Conclusion" $b.number) "label" (T "conclusion") "page" (site.GetPage (printf "%s/conclusion" $b.id)) "kind" "conclusion" "block" $b.number "optional" false "tag" "" "minutes" 0) -}}
+{{- end -}}
+{{- $seq = $seq | append (dict "uid" "poll" "title" $w.poll.title "label" $w.poll.title "page" (site.GetPage "poll") "kind" "poll" "block" 0 "optional" false "tag" "" "minutes" $w.poll.minutes) -}}
+{{- return $seq -}}

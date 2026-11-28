@@ -1,0 +1,38 @@
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+{{- $pos := partial "position.html" . -}}
+{{- $cur := "" -}}{{- $curBlock := -1 -}}
+{{- with $pos.current }}{{ $cur = .uid }}{{ $curBlock = .block }}{{ end -}}
+{{- $blocks := hugo.Data.workshop.blocks -}}
+<nav class="rail" id="rail" aria-label="Pages of the workshop">
+  <ul class="rail-list">
+  {{- $open := 0 -}}
+  {{- range $seq -}}
+    {{- if eq .kind "intro" -}}
+      {{- if $open }}</ul></li>{{ end -}}
+      {{- $b := index $blocks (sub .block 1) -}}
+      <li class="rail-block accent-{{ $b.accent }}{{ if eq .block $curBlock }} is-current-block{{ end }}">
+        <span class="rail-block-title"><span class="dot" aria-hidden="true"></span>Block {{ .block }} · {{ $b.title }}</span>
+        <ul>
+      {{- $open = 1 -}}
+    {{- end -}}
+    {{- if and (eq .kind "poll") $open }}</ul></li>{{ $open = 0 }}{{ end -}}
+    <li class="rail-item{{ if eq .uid $cur }} is-current{{ end }}{{ if eq .kind "poll" }} rail-poll{{ end }}">
+      <a href="{{ .page.RelPermalink }}" data-uid="{{ .uid }}"{{ if eq .uid $cur }} aria-current="page"{{ end }}>
+        <span class="mark" aria-hidden="true"></span>
+        <span class="rail-label">{{ .label }}{{ if .optional }} <span class="chip chip-small">{{ T "optional" }}</span>{{ end }}</span>
+        {{ with .minutes }}<span class="minutes" title="{{ . }} minutes">{{ . }}′</span>{{ end }}
+        <span class="sr-state" data-sr-state></span>
+      </a>
+    </li>
+  {{- end -}}
+  {{- with site.GetPage "break" }}
+    {{- $here := eq $.RelPermalink .RelPermalink }}
+    <li class="rail-item rail-break{{ if $here }} is-current{{ end }}">
+      <a href="{{ .RelPermalink }}"{{ if $here }} aria-current="page"{{ end }}>
+        <span class="rail-icon" aria-hidden="true">☕</span>
+        <span class="rail-label">{{ .Title }}</span>
+      </a>
+    </li>
+  {{- end }}
+  </ul>
+</nav>

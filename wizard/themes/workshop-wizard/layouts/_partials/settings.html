@@ -1,0 +1,48 @@
+{{ $w := hugo.Data.workshop }}
+<dialog class="settings" id="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <div class="dialog-head">
+      <h2 id="settings-title">{{ T "settings" }}</h2>
+      <button class="icon-btn" value="close" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    {{- if hugo.Data.workshop.sharedPlatform }}
+    <fieldset>
+      <legend>Where does the platform run?</legend>
+      <label class="radio"><input type="radio" name="platform" value="local" checked> On this laptop (<code>localhost</code>)</label>
+      <label class="radio"><input type="radio" name="platform" value="shared"> I use the shared platform of the presenter</label>
+      <label class="field" data-shared-only>
+        <span>Address given by the presenter</span>
+        <input type="text" name="host" placeholder="192.168.1.20" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Every link and every command of the wizard then uses this address. QALIPSIS always runs on your laptop.</p>
+    </fieldset>
+    {{- end }}
+    <fieldset>
+      <legend>Chaos Mixer</legend>
+      <label class="field">
+        <span>Token printed by <code>./up.sh</code></span>
+        <input type="text" name="token" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Every Chaos Mixer link then opens with control rights.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Tracking</legend>
+      <label class="switch"><input type="checkbox" name="tracking" checked> <span>Send anonymous progress</span></label>
+      <p class="hint">
+        The completed and bypassed pages, the time on each page and the poll answers, with a random token:
+        no name, no address. It helps us improve the workshop.
+        {{ with site.GetPage site.Params.privacy }}<a href="{{ .RelPermalink }}">Privacy notice</a>.{{ end }}
+      </p>
+      <p class="hint" data-tracking-status></p>
+    </fieldset>
+    <fieldset>
+      <legend>Progress</legend>
+      <button class="btn btn-outlined btn-danger" type="button" data-action="reset-progress">Forget my progress and answers</button>
+    </fieldset>
+    <div class="dialog-foot">
+      <button class="btn btn-primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>

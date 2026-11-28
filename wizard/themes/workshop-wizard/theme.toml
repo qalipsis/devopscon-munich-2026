@@ -1,0 +1,4 @@
+name = "workshop-wizard"
+license = "Apache-2.0"
+description = "Step-by-step wizard for hands-on workshops: blocks, units, a checklist, a worksheet and a review poll. Static, offline, no framework."
+min_version = "0.146.0"
