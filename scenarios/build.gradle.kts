@@ -57,6 +57,7 @@ val campaignTimeout: Duration = durationOf(workshopConfiguration["workshop.durat
 // The scenarios of this state of the repository, as in SCENARIOS of scripts/lib.sh.
 val scenarioNames: List<String> = listOf(
     "http-only",
+    "end-to-end",
 )
 
 // One task per scenario: ./gradlew runHttpOnly, ./gradlew runEndToEnd, ...

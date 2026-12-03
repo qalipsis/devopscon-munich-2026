@@ -31,6 +31,7 @@ NETWORK="${PROJECT}_default"
 # build (scenarios/build.gradle.kts) lists the same.
 SCENARIOS=(
   http-only
+  end-to-end
 )
 
 info() { printf '%s\n' "$*"; }

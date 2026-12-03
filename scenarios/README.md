@@ -38,6 +38,7 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 | Task | Scenario | What it does | Gate (the campaign fails when...) |
 |---|---|---|---|
 | `runHttpOnly` | `http-only` | POST orders. Checks the HTTP status and latency. | status is not 202, or HTTP p99 >= `workshop.http.p99` |
+| `runEndToEnd` | `end-to-end` | POST orders, then waits for each `orders.persisted` event. Measures the end-to-end latency and the consumer lag. | status is not 202, an order is not persisted within `workshop.e2e.timeout`, end-to-end p99 >= `workshop.e2e.p99`, or the consumer lag >= `workshop.kafka.max-lag` |
 
 When the campaign fails, the task fails and the exit code is not 0. So you can use a scenario as a gate in CI.
 
@@ -46,6 +47,13 @@ Gradle gives the campaign no terminal, and the live report would slow it down. `
 print a summary at the end: the verdict, the failed steps and the numbers of the gate checklist. For `ramp`, it adds
 one line per step, with the highest consumer lag, and names the knee.
 After the run, the JUnit report is in `build/test-results/<scenario>/`.
+
+### The workshop story
+
+1. Run `runHttpOnly`: it is green.
+2. Move the pool starvation fader on the Chaos Mixer to 9/10.
+3. Run `runHttpOnly` again: still green. HTTP is fast, because the service answers when Kafka has the record.
+4. Run `runEndToEnd`: it fails. The orders wait in Kafka, the consumer lag grows, and so does the end-to-end p99.
 
 ### Where the consumer lag comes from
 
