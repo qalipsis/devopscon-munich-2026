@@ -34,6 +34,7 @@ SCENARIOS=(
   end-to-end
   db-verification
   dlq-watch
+  ramp
 )
 
 info() { printf '%s\n' "$*"; }
