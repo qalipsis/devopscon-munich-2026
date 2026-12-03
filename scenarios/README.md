@@ -30,13 +30,33 @@ The scripts of the repository root (`./run.sh`, `./gate.sh`) call these tasks fo
 
 ```shell
 ./gradlew build            # compile the scenarios
-./gradlew run<Scenario>    # run one scenario against localhost, once the unit has added it
+./gradlew runHttpOnly      # run one scenario against localhost
 ```
 
 On Windows, use `gradlew.bat` instead of `./gradlew`.
 
-The scenarios arrive unit by unit: each unit tag adds the ones it runs, and the wizard says when. At this
-point there is none yet.
+| Task | Scenario | What it does | Gate (the campaign fails when...) |
+|---|---|---|---|
+| `runHttpOnly` | `http-only` | POST orders. Checks the HTTP status and latency. | status is not 202, or HTTP p99 >= `workshop.http.p99` |
+
+When the campaign fails, the task fails and the exit code is not 0. So you can use a scenario as a gate in CI.
+
+`./run.sh` shows the live report of QALIPSIS when it runs in a terminal. The Gradle tasks switch it off:
+Gradle gives the campaign no terminal, and the live report would slow it down. `./run.sh` and `./gate.sh`
+print a summary at the end: the verdict, the failed steps and the numbers of the gate checklist. For `ramp`, it adds
+one line per step, with the highest consumer lag, and names the knee.
+After the run, the JUnit report is in `build/test-results/<scenario>/`.
+
+### Where the consumer lag comes from
+
+`kafka-exporter` publishes the lag of every partition, Telegraf reads it every 2 s and writes it to InfluxDB.
+The scenarios poll InfluxDB every 5 s on a branch of their own, sum the partitions of the topic `orders` for
+the consumer group `persister`, and record the result in the gauge `kafka-consumer-lag`.
+
+The lag says what the HTTP latency hides: the ingest service answers as soon as Kafka has the record, so the
+requests stay fast while the orders pile up behind them. It needs InfluxDB: when the lag cannot be read
+(`workshop.influx.url` or `workshop.influx.password` is wrong, or InfluxDB is down), the summary of `./run.sh`
+and `./gate.sh` turns the verdict red, because a gate that cannot measure must not pass.
 
 ## Configuration
 

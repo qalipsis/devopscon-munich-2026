@@ -29,7 +29,9 @@ PROJECT=workshop
 NETWORK="${PROJECT}_default"
 # The scenarios of this state of the repository. A unit tag holds only the ones its unit has reached; the
 # build (scenarios/build.gradle.kts) lists the same.
-SCENARIOS=()
+SCENARIOS=(
+  http-only
+)
 
 info() { printf '%s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
