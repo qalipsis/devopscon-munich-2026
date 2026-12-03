@@ -40,6 +40,7 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 | `runHttpOnly` | `http-only` | POST orders. Checks the HTTP status and latency. | status is not 202, or HTTP p99 >= `workshop.http.p99` |
 | `runEndToEnd` | `end-to-end` | POST orders, then waits for each `orders.persisted` event. Measures the end-to-end latency and the consumer lag. | status is not 202, an order is not persisted within `workshop.e2e.timeout`, end-to-end p99 >= `workshop.e2e.p99`, or the consumer lag >= `workshop.kafka.max-lag` |
 | `runDbVerification` | `db-verification` | Like `end-to-end`, then reads the row in PostgreSQL and compares it with the order. | the row is missing or has a wrong `customer_id` or `total`, or the consumer lag >= `workshop.kafka.max-lag` |
+| `runDlqWatch` | `dlq-watch` | Reads `orders.dlq` and counts the failed orders by reason. | never: it only counts |
 
 When the campaign fails, the task fails and the exit code is not 0. So you can use a scenario as a gate in CI.
 
@@ -66,6 +67,9 @@ The lag says what the HTTP latency hides: the ingest service answers as soon as 
 requests stay fast while the orders pile up behind them. It needs InfluxDB: when the lag cannot be read
 (`workshop.influx.url` or `workshop.influx.password` is wrong, or InfluxDB is down), the summary of `./run.sh`
 and `./gate.sh` turns the verdict red, because a gate that cannot measure must not pass.
+
+`runDlqWatch` is useful in a second terminal while the failure chaos is on.
+It stops after `workshop.dlq.count` records. Press Ctrl+C to stop it before.
 
 ## Configuration
 

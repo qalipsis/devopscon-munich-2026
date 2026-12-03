@@ -33,6 +33,7 @@ SCENARIOS=(
   http-only
   end-to-end
   db-verification
+  dlq-watch
 )
 
 info() { printf '%s\n' "$*"; }

@@ -59,6 +59,7 @@ val scenarioNames: List<String> = listOf(
     "http-only",
     "end-to-end",
     "db-verification",
+    "dlq-watch",
 )
 
 // One task per scenario: ./gradlew runHttpOnly, ./gradlew runEndToEnd, ...
