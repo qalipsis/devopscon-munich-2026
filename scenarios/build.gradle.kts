@@ -58,6 +58,7 @@ val campaignTimeout: Duration = durationOf(workshopConfiguration["workshop.durat
 val scenarioNames: List<String> = listOf(
     "http-only",
     "end-to-end",
+    "db-verification",
 )
 
 // One task per scenario: ./gradlew runHttpOnly, ./gradlew runEndToEnd, ...

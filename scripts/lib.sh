@@ -32,6 +32,7 @@ NETWORK="${PROJECT}_default"
 SCENARIOS=(
   http-only
   end-to-end
+  db-verification
 )
 
 info() { printf '%s\n' "$*"; }
