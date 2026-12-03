@@ -1,0 +1,8 @@
+{{- /* A command well: one line per command, a $ drawn by CSS, a copy button, the expected output.
+       "{host}" in a command becomes the host of the settings. */ -}}
+<div class="cmd">
+<div class="cmd-main"><pre class="cmd-body"><code data-copy-source>
+{{- range $i, $l := split .text "\n" }}{{ if $i }}{{ "\n" }}{{ end }}<span class="line">{{ replace (htmlEscape $l) "{host}" `<span data-var="host">localhost</span>` | safeHTML }}</span>{{ end -}}
+</code></pre><button class="btn btn-ghost btn-small copy" type="button" data-action="copy">{{ T "copy" }}</button></div>
+{{- with .expect }}<div class="cmd-expect"><span class="label">{{ T "expected" }}</span> <code>{{ . }}</code></div>{{ end -}}
+</div>

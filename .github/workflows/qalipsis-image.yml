@@ -1,0 +1,67 @@
+# Presenter workflow, not part of the exercises: publishes the QALIPSIS image of this workshop
+# (QALIPSIS, its web interface and the scenarios), for amd64 and arm64, on native runners.
+# Pin the digest it prints in deploy/.env.example (QALIPSIS_IMAGE) before the workshop.
+name: QALIPSIS image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/devopscon-munich-2026-qalipsis
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: scenarios
+          file: scenarios/src/main/docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=qalipsis-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=qalipsis-${{ matrix.arch }}
+      - run: |
+          mkdir -p digests
+          echo "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+
+  merge:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create the multi-arch tag and print the digest to pin
+        run: |
+          docker buildx imagetools create -t "${IMAGE}:latest" "${IMAGE}@$(cat digests/amd64)" "${IMAGE}@$(cat digests/arm64)"
+          digest=$(docker buildx imagetools inspect "${IMAGE}:latest" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "QALIPSIS_IMAGE=${IMAGE}@${digest}" | tee -a "$GITHUB_STEP_SUMMARY"

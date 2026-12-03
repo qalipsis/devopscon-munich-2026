@@ -1,0 +1,48 @@
+# PostgreSQL queries for inputs.postgresql_extensible (docs/observability.md).
+# Loaded by Telegraf from /etc/telegraf/telegraf.d.
+
+[[inputs.postgresql_extensible]]
+  address = "host=postgres port=5432 user=telegraf password=${TELEGRAF_PG_PASSWORD} dbname=workshop sslmode=disable"
+  databases = ["workshop"]
+
+  # Connections by state.
+  [[inputs.postgresql_extensible.query]]
+    measurement = "pg_activity"
+    sqlquery = """
+      SELECT coalesce(state, 'background') AS state, count(*) AS connections,
+             count(*) FILTER (WHERE wait_event_type = 'Lock') AS waiting_on_lock
+      FROM pg_stat_activity
+      WHERE datname = 'workshop'
+      GROUP BY 1
+    """
+    withdbname = false
+    tagvalue = "state"
+
+  # Lock waits by lock mode.
+  [[inputs.postgresql_extensible.query]]
+    measurement = "pg_locks"
+    sqlquery = """
+      SELECT mode, count(*) AS total, count(*) FILTER (WHERE NOT granted) AS waiting
+      FROM pg_locks
+      GROUP BY mode
+    """
+    withdbname = false
+    tagvalue = "mode"
+
+  # Top 20 data statements by total time.
+  [[inputs.postgresql_extensible.query]]
+    measurement = "pg_statements"
+    sqlquery = """
+      SELECT s.queryid::text AS queryid, left(regexp_replace(s.query, '\\s+', ' ', 'g'), 100) AS query,
+             s.calls, s.rows, s.total_exec_time, s.mean_exec_time, s.max_exec_time
+      FROM pg_stat_statements s
+      JOIN pg_database d ON d.oid = s.dbid
+      WHERE d.datname = 'workshop'
+        -- Data statements only: utility statements such as ALTER ROLE ... PASSWORD keep their literals.
+        AND s.query ~* '^\\s*(select|insert|update|delete|with)\\s'
+      ORDER BY s.total_exec_time DESC
+      LIMIT 20
+    """
+    withdbname = false
+    # The query text is a tag too, so the dashboard legend shows the statement.
+    tagvalue = "queryid,query"

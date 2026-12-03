@@ -1,0 +1,1 @@
+{{- $v := .Get 0 -}}<span class="verdict verdict-{{ $v }}">{{ cond (eq $v "passed") "PASSED" "FAILED" }}</span>

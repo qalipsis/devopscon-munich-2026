@@ -1,0 +1,24 @@
+{{- /* Previous page on the left; on the right, Bypass and Completed for a unit, Continue for the other pages. */ -}}
+{{- $pos := partial "position.html" . -}}
+{{- with $pos.current -}}
+{{- $isUnit := in (slice "exercise" "worksheet" "discussion") .kind -}}
+<nav class="actions" aria-label="Next step">
+  <div class="actions-left">
+    {{ with $pos.prev }}<a class="btn btn-text" href="{{ .page.RelPermalink }}" rel="prev" data-nav="prev"><span aria-hidden="true">←</span> {{ .label }}</a>{{ end }}
+  </div>
+  <div class="actions-right">
+    <span class="keys" aria-hidden="true"><kbd>←</kbd> <kbd>→</kbd></span>
+    {{- if ne .kind "poll" }}
+    {{ with $pos.next }}<a class="visually-hidden" href="{{ .page.RelPermalink }}" rel="next" data-nav="next">{{ T "next" }}: {{ .label }}</a>{{ end }}
+    {{- if $isUnit }}
+    <button class="btn btn-outlined" type="button" data-action="bypass">{{ T "bypass" }}</button>
+    <button class="btn btn-success" type="button" data-action="complete">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{ T "completed" }}
+    </button>
+    {{- else }}
+    <button class="btn btn-primary" type="button" data-action="complete">{{ T "continue" }} <span aria-hidden="true">→</span></button>
+    {{- end }}
+    {{- end }}
+  </div>
+</nav>
+{{- end -}}

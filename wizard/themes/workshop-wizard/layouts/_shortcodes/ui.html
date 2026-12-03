@@ -1,0 +1,5 @@
+{{- /* An action in a web interface: the service, an Open button, the instruction. */ -}}
+{{- $service := .Get "service" -}}
+{{- $s := index hugo.Data.workshop.services $service -}}
+{{- $url := partial "service-url.html" (dict "service" $service "path" (.Get "path")) -}}
+<div class="ui-action"><span class="chip chip-service">{{ $s.name }}</span><span class="ui-text">{{ .Inner | .Page.RenderString }}</span><a class="btn btn-outlined btn-small" href="{{ $url }}" target="_blank" rel="noopener" data-service="{{ $service }}" data-path="{{ .Get "path" }}">{{ T "open" }} <span aria-hidden="true">↗</span></a></div>

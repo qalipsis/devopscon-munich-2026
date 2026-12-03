@@ -1,0 +1,6 @@
+{{- /* Collapsed Stuck? panel; the catch-up command comes from the tag of the next unit. */ -}}
+{{- $pos := partial "position.html" .Page -}}
+<details class="card sec sec-stuck" data-stuck><summary><h2 class="label">{{ T "stuck" }}</h2></summary>
+<div class="sec-text">{{ .Inner | .Page.RenderString (dict "display" "block") }}</div>
+{{- with $pos.nextTag }}<p class="hint">{{ T "catchUp" }}</p>{{ partial "cmd.html" (dict "text" (printf "git checkout %s" .) "page" $.Page) }}{{ end -}}
+</details>

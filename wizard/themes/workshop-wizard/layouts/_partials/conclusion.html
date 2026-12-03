@@ -1,0 +1,34 @@
+{{- $b := index hugo.Data.workshop.blocks (sub .Params.block 1) -}}
+<header class="page-head block-head accent-{{ $b.accent }}">
+  <p class="eyebrow">Block {{ $b.number }} · {{ $b.title }}</p>
+  <h1>{{ T "conclusion" }}</h1>
+</header>
+<section class="card sec sec-takeaway">
+  <h2 class="label">What the block showed</h2>
+  <ul>{{ range $b.shown }}<li>{{ . | markdownify }}</li>{{ end }}</ul>
+</section>
+{{ with $b.ledger }}
+<section class="card sec sec-record">
+  <h2 class="label">The gate checklist so far</h2>
+  {{ partial "ledger-table.html" (dict "lines" .) }}
+</section>
+{{ end }}
+{{ with $b.worksheet }}
+<section class="card sec sec-record">
+  <h2 class="label">Your gate sentence</h2>
+  <blockquote class="sentence" data-worksheet-sentence="{{ . }}">Fill in the worksheet of the previous page: the sentence appears here.</blockquote>
+</section>
+{{ end }}
+{{ if $b.gateEnv }}
+<section class="card sec sec-do">
+  <h2 class="label">Your gate.env</h2>
+  {{ partial "gate-env.html" . }}
+</section>
+{{ end }}
+<section class="card sec sec-observe">
+  <h2 class="label">Discuss with your neighbour</h2>
+  <p>{{ $b.discuss | markdownify }}</p>
+</section>
+{{ with $b.bridge }}
+<p class="bridge"><strong>Next.</strong> {{ . | markdownify }}</p>
+{{ end }}

@@ -1,0 +1,20 @@
+{{- $b := index hugo.Data.workshop.blocks (sub .Params.block 1) -}}
+<header class="page-head">
+  <p class="crumbs">
+    <span class="block-name accent-{{ $b.accent }}">Block {{ $b.number }} · {{ $b.title }}</span>
+    <span>Unit {{ .Params.uid }}</span>
+    {{ with .Params.minutes }}<span class="chip">{{ . }} min</span>{{ end }}
+    {{ with .Params.tag }}<span class="chip chip-mono">tag {{ . }}</span>{{ end }}
+    {{ if .Params.optional }}<span class="chip">{{ T "optional" }}</span>{{ end }}
+    <span class="state-chip" data-state-chip hidden></span>
+  </p>
+  <h1>{{ .Title }}</h1>
+  {{ with .Params.goal }}<div class="goal"><span class="label">{{ T "goal" }}</span><p>{{ . | markdownify }}</p></div>{{ end }}
+</header>
+{{ .Content }}
+{{ with .Params.takeaway }}
+<section class="card sec sec-takeaway">
+  <h2 class="label">{{ T "takeaway" }}</h2>
+  <p>{{ . | markdownify }}</p>
+</section>
+{{ end }}

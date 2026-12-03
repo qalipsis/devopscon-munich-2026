@@ -1,0 +1,408 @@
+# Generated layout; edit freely. Applied by deploy/influxdb/init.d/30-templates.sh.
+apiVersion: influxdata.com/v2alpha1
+kind: Dashboard
+metadata:
+  name: workshop-containers
+spec:
+  name: "Containers"
+  description: "CPU, memory, network and block I/O of every container of the stack."
+  charts:
+    - kind: Xy
+      name: "CPU (%)"
+      xPos: 0
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "%"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_cpu" and r._field == "usage_percent" and r.cpu == "cpu-total")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Memory usage (bytes)"
+      xPos: 6
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_mem" and r._field == "usage")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Memory limit (bytes)"
+      xPos: 0
+      yPos: 3
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_mem" and r._field == "limit")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Total memory of the stack"
+      xPos: 6
+      yPos: 3
+      width: 3
+      height: 2
+      decimalPlaces: 2
+      suffix: " GiB"
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_mem" and r._field == "usage")
+              |> last()
+              |> group()
+              |> sum()
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 1073741824.0}))
+              |> yield(name: "result")
+    - kind: Single_Stat
+      name: "Containers"
+      xPos: 9
+      yPos: 3
+      width: 3
+      height: 2
+      decimalPlaces: 0
+      suffix: ""
+      colors:
+        - id: base
+          name: laser
+          type: text
+          hex: "#00C9FF"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_mem" and r._field == "usage")
+              |> last()
+              |> group()
+              |> count()
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Network received (bytes/s)"
+      xPos: 0
+      yPos: 6
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_net" and r._field == "rx_bytes" and r.network == "total")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Network sent (bytes/s)"
+      xPos: 6
+      yPos: 6
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_net" and r._field == "tx_bytes" and r.network == "total")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Block I/O read (bytes/s)"
+      xPos: 0
+      yPos: 9
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_blkio" and r._field == "io_service_bytes_recursive_read" and r.device == "total")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Block I/O write (bytes/s)"
+      xPos: 6
+      yPos: 9
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "bytes/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "docker_container_blkio" and r._field == "io_service_bytes_recursive_write" and r.device == "total")
+              |> group(columns: ["com.docker.compose.service"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> derivative(unit: 1s, nonNegative: true)
+              |> yield(name: "result")

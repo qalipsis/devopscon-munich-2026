@@ -1,0 +1,38 @@
+{{- /* The worksheet of block 4: your own architecture, then one gate sentence. Kept in this browser. */ -}}
+{{- $name := .Get "name" | default "architecture" -}}
+<form class="worksheet" data-worksheet="{{ $name }}" autocomplete="off">
+<section class="card sec sec-do"><h2 class="label">1 · The path of one request</h2>
+<p class="sec-text">From the client to the last thing that happens because of it. Include what happens after the answer: queues, consumers, batch jobs, projections, exports.</p>
+<label class="field"><span>Path</span><textarea name="path" rows="4" placeholder="Browser → API gateway → order-service → Kafka orders → billing-consumer → PostgreSQL"></textarea></label>
+</section>
+<section class="card sec sec-do"><h2 class="label">2 · Where the answer is sent before the work is done</h2>
+<div class="table-wrap"><table class="ws-table"><thead><tr><th scope="col">Step that answers before the work is done</th><th scope="col">What waits behind it</th></tr></thead><tbody data-ws-steps>
+{{- /* Examples along the path of section 1; a row added later gets the generic placeholders of data-more. */ -}}
+{{- $examples := slice
+  (dict "step" "order-service" "waits" "billing-consumer")
+  (dict "step" "payment webhook" "waits" "booking of the payment")
+  (dict "step" "upload API" "waits" "virus scan, thumbnails") -}}
+{{- range $i, $e := $examples }}{{ $n := add $i 1 }}<tr><td><input type="text" name="step{{ $n }}" aria-label="Step {{ $n }}" placeholder="{{ $e.step }}" data-more="another step"></td><td><input type="text" name="waits{{ $n }}" aria-label="What waits behind step {{ $n }}" placeholder="{{ $e.waits }}" data-more="what comes later"></td></tr>{{ end -}}
+</tbody></table></div>
+<div class="row-actions"><button class="btn btn-outlined btn-small" type="button" data-action="add-step">Add a step</button></div>
+</section>
+<section class="card sec sec-observe"><h2 class="label">3 · The blind spot</h2>
+<label class="field"><span>The step where a failure would not show today</span><input type="text" name="blindspot"></label>
+<label class="field"><span>The signal that would show it</span><input type="text" name="signal"></label>
+<label class="field"><span>Where that signal lives today (metric, log, queue, database)</span><input type="text" name="where"></label>
+</section>
+<section class="card sec sec-record"><h2 class="label">4 · One gate sentence</h2>
+<div class="sentence-form">
+<label class="field"><span>The pipeline stage…</span><input type="text" name="stage" placeholder="performance-gate"></label>
+<label class="field"><span>fails when… (signal)</span><input type="text" name="gsignal" placeholder="the lag of the billing consumer"></label>
+<label class="field"><span>is above… (threshold)</span><input type="text" name="threshold" placeholder="500 messages"></label>
+<label class="field"><span>measured by… (scenario)</span><input type="text" name="scenario" placeholder="checkout-end-to-end"></label>
+<label class="field"><span>because… (what breaks for the user otherwise)</span><input type="text" name="because" placeholder="invoices arrive hours late"></label>
+</div>
+<blockquote class="sentence" data-worksheet-sentence="{{ $name }}" aria-live="polite"></blockquote>
+<div class="row-actions">
+<button class="btn btn-outlined btn-small" type="button" data-action="copy-sentence">Copy the sentence</button>
+<button class="btn btn-outlined btn-small" type="button" data-action="export-worksheet">Download the worksheet (Markdown)</button>
+</div>
+</section>
+</form>

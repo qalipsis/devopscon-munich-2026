@@ -1,0 +1,12 @@
+{{- /* gate.env generated from the checklist by wizard.js; without it, the file of the repository.
+       Newlines as &#10;: the block may sit in Markdown, where a blank line would end the HTML. */ -}}
+<div class="cmd cmd-file" data-gate-env>
+  <div class="cmd-head"><span class="cmd-title">gate.env</span>
+    <span class="cmd-buttons">
+      <button class="btn btn-ghost btn-small" type="button" data-action="copy">{{ T "copy" }}</button>
+      <button class="btn btn-ghost btn-small" type="button" data-action="download-gate-env">Download</button>
+    </span>
+  </div>
+  <pre class="cmd-body"><code data-copy-source>{{ replace (htmlEscape (resources.Get "repo/gate.env").Content) "\n" "&#10;" | safeHTML }}</code></pre>
+</div>
+<p class="hint" data-gate-env-status></p>

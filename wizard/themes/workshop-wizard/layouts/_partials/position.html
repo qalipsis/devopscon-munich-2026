@@ -1,0 +1,15 @@
+{{- /* The entry of the current page in the sequence, with its previous and next entries. */ -}}
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+{{- $uid := .Params.uid | default (cond .IsHome "welcome" "") -}}
+{{- $res := dict "current" nil "prev" nil "next" nil "nextTag" "" -}}
+{{- range $i, $e := $seq -}}
+  {{- if eq $e.uid $uid -}}
+    {{- $res = merge $res (dict "current" $e "index" $i) -}}
+    {{- if gt $i 0 }}{{ $res = merge $res (dict "prev" (index $seq (sub $i 1))) }}{{ end -}}
+    {{- if lt (add $i 1) (len $seq) }}{{ $res = merge $res (dict "next" (index $seq (add $i 1))) }}{{ end -}}
+    {{- range after (add $i 1) $seq -}}
+      {{- if and .tag (not $res.nextTag) }}{{ $res = merge $res (dict "nextTag" .tag) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $res -}}

@@ -1,0 +1,227 @@
+# The workshop, described for the wizard. The content adapter (content/_content.gotmpl) turns it into
+# pages; the body of each unit is units/<id>.md. The build also writes manifest.json from it, which the
+# presenter uploads to the workshop tracker.
+wizard: devopscon-munich-2026
+title: Green API, lagging consumers
+event: Munich 2026
+contact: eric.jesse@qalipsis.com
+repository: https://github.com/qalipsis/devopscon-munich-2026
+
+# Every web interface a page can open. "local: true": always on this laptop, even with a shared platform.
+services:
+  chaos:    { name: Chaos Mixer, port: 8080, token: true }
+  qalipsis: { name: QALIPSIS, port: 8400, local: true }
+  influxdb: { name: InfluxDB, port: 8086 }
+  jaeger:   { name: Jaeger, port: 16686 }
+  ingest:   { name: Ingest API, port: 8081, path: /orders }
+
+scenes: [All clear, Slow backend, Retry storm, Pool exhaustion, Flaky gateway, Panic]
+
+# Whether attendees may use the platform of the presenter's laptop. Off at this occurrence: the settings
+# then offer no "shared platform", and every link points to localhost.
+sharedPlatform: false
+
+# The welcome page comes first, the poll last; they are not part of a block.
+welcome:
+  title: Welcome
+  # 3 minutes to start the pre-flight on the laptops that could not run it at home, then the introduction.
+  minutes: 8
+poll:
+  title: Review and wrap-up
+  minutes: 5
+
+blocks:
+  - id: block-1
+    number: 1
+    title: Setup and first run
+    accent: teal
+    minutes: 20
+    why: >-
+      Before a load test can gate anything, it must give a verdict, not only charts.
+    end: >-
+      The sandbox runs. A first campaign gave a green verdict, and a threshold turned it red.
+    needs: Docker running, and the repository cloned.
+    shown:
+      - The sandbox runs on your laptop.
+      - A campaign ends with a verdict.
+      - A threshold decides the verdict.
+    ledger: [1]
+    discuss: In your team, who would choose the 200 ms of `workshop.http.p99`, and based on what?
+    bridge: >-
+      The next blocks reuse only the verdict. Next, we take the verdict out of the web interface, and we
+      find out what it does not see.
+    units:
+      - { id: "1.1", kind: exercise, title: Start the sandbox, tag: unit-1.1, minutes: 8 }
+      - { id: "1.2", kind: exercise, title: The first campaign, tag: unit-1.2, minutes: 6 }
+      - { id: "1.3", kind: exercise, title: A verdict can be red, tag: unit-1.3, minutes: 4 }
+
+  - id: block-2
+    number: 2
+    title: The blind spot
+    accent: yellow
+    minutes: 30
+    why: >-
+      Many teams see a green HTTP load test as proof that the system is healthy. But in an asynchronous
+      system, the answer is sent before the work is done. The HTTP test has a blind spot: failures that
+      it cannot see.
+    end: >-
+      The verdict is an exit code. The HTTP test does not see a broken persister, but an end-to-end
+      scenario detects it.
+    needs: The sandbox of block 1, still running.
+    shown:
+      - The verdict is an exit code.
+      - The HTTP test does not see the asynchronous side.
+      - The end-to-end p99 and the consumer lag see it.
+    ledger: [1, 2, 3]
+    discuss: Which of your dashboards would have stayed green in unit 2.2?
+    bridge: Fast is not enough. Next question, is the work also correct?
+    units:
+      - { id: "2.1", kind: exercise, title: The verdict as an exit code, tag: unit-2.1, minutes: 5 }
+      - { id: "2.2", kind: exercise, title: Break the persister, tag: unit-2.2, minutes: 7 }
+      - { id: "2.3", kind: exercise, title: Look behind the answer, tag: unit-2.3, minutes: 10 }
+      - { id: "2.4", kind: worksheet, title: The first lines of the checklist, tag: unit-2.4, minutes: 8 }
+
+  - id: block-3
+    number: 3
+    title: Correctness is part of the gate
+    accent: purple
+    minutes: 25
+    why: >-
+      A system can be fast and still lose or damage data. This happens most often under load.
+    end: >-
+      The gate checks the rows in the database and watches the dead-letter topic. You know the rate where
+      the persister becomes too slow.
+    needs: The sandbox running, the Chaos Mixer open.
+    shown:
+      - Correctness is checked.
+      - Failures are counted.
+      - The capacity is known.
+    ledger: [1, 2, 3, 4, 5, 6]
+    discuss: Which line of the checklist stays green when the system is already broken?
+    bridge: The sandbox is someone else's system. Next, your own system.
+    units:
+      - { id: "3.1", kind: exercise, title: Fast and wrong, tag: unit-3.1, minutes: 8 }
+      - { id: "3.2", kind: exercise, title: Where failed orders go, tag: unit-3.2, minutes: 8 }
+      - { id: "3.3", kind: exercise, title: Find the knee, tag: unit-3.3, minutes: 9 }
+
+  - id: block-4
+    number: 4
+    title: Your own system
+    accent: green
+    minutes: 10
+    why: >-
+      The sandbox is only useful if you find the same blind spot in your own architecture.
+    end: One gate sentence, ready to become a backlog item.
+    needs: Nothing needs to run. The sandbox can keep running.
+    shown:
+      - The blind spot is not specific to the sandbox.
+    worksheet: architecture
+    discuss: Read your gate sentence to your neighbour. Can they measure it in their CI?
+    bridge: The checklist is ready. Next, it becomes a pipeline job.
+    units:
+      - { id: "4.1", kind: worksheet, title: The blind spot of your system, minutes: 8 }
+
+  - id: block-5
+    number: 5
+    title: The CI performance gate
+    accent: red
+    minutes: 25
+    why: >-
+      A threshold that nothing checks protects nothing. In the pipeline, it can fail a build.
+    end: >-
+      `gate.env` holds your checklist. The gate fails under chaos. The real GitHub workflow runs on your
+      laptop.
+    needs: The sandbox running, and the checklist of blocks 2 and 3.
+    shown:
+      - The checklist is the configuration.
+      - The gate fails on the asynchronous signals.
+      - The workflow runs unchanged on any runner.
+    ledger: [1, 2, 3, 4, 5, 6]
+    gateEnv: true
+    discuss: What would make your team turn this gate off within a month? How can you prevent it?
+    units:
+      - { id: "5.1", kind: exercise, title: The checklist becomes the configuration, tag: unit-5.1, minutes: 10 }
+      - { id: "5.2", kind: exercise, title: The pipeline on your laptop, tag: unit-5.2, minutes: 10 }
+      - { id: "5.3", kind: exercise, title: Measure the steady state, tag: unit-5.3, minutes: 5 }
+
+# The review poll: the last page, always reachable from the top bar and the rail. Shipped in the manifest,
+# so the tracker validates the answers against the same questions.
+pollQuestions:
+  - code: role
+    text: What is your role?
+    type: choice
+    options:
+      - { code: developer, text: Developer }
+      - { code: qa, text: QA / Tester }
+      - { code: devops, text: DevOps / SRE }
+      - { code: manager, text: Manager }
+      - { code: other, text: Other }
+  - code: motivation
+    text: What brought you to this workshop? (pick all that apply)
+    type: multi
+    options:
+      - { code: facing-now, text: I face this problem in my work today }
+      - { code: facing-soon, text: "I will face it soon: a new system, a migration, more load" }
+      - { code: pipeline, text: I want performance checks in our CI/CD pipeline }
+      - { code: async, text: I want to test asynchronous and event-driven systems better }
+      - { code: curiosity, text: "Curiosity: I wanted to learn something new" }
+      - { code: other, text: Other }
+  - code: impression
+    text: Overall, how did you find the workshop?
+    type: rating
+    min: 1
+    max: 5
+    labels: [Poor, Excellent]
+  - code: overall
+    text: How useful was this workshop for your work?
+    type: rating
+    min: 1
+    max: 5
+    labels: [Not useful, Very useful]
+  - code: recommend
+    text: How likely are you to recommend this workshop to a colleague?
+    type: rating
+    min: 0
+    max: 10
+    labels: [Not at all likely, Extremely likely]
+  - code: pace
+    text: The pace was…
+    type: choice
+    options:
+      - { code: too-slow, text: too slow }
+      - { code: right, text: right }
+      - { code: too-fast, text: too fast }
+  - code: best-unit
+    text: Which units taught you the most? (pick all that apply)
+    type: multi
+    options: units
+  - code: will-apply
+    text: Will you add a performance gate to one of your pipelines soon?
+    type: choice
+    options:
+      - { code: "yes", text: "Yes" }
+      - { code: maybe, text: Maybe }
+      - { code: "no", text: "No" }
+  - code: setup
+    text: Did the pre-flight and the setup work on your laptop?
+    type: choice
+    options:
+      - { code: "yes", text: "Yes" }
+      - { code: with-help, text: With help }
+      - { code: "no", text: "No" }
+  - code: bypass-reasons
+    text: Why did you bypass units?
+    type: multi
+    onlyWhenBypassed: true
+    options:
+      - { code: unclear, text: The goal or the instructions were not clear }
+      - { code: too-complex, text: The problem was too complex }
+      - { code: no-time, text: Not enough time }
+      - { code: technical, text: A technical problem on my laptop }
+      - { code: known, text: I already knew it }
+      - { code: not-relevant, text: Not relevant for my work }
+      - { code: other, text: Other }
+  - code: improve
+    text: One thing to change for the next time
+    type: text
+    max: 2000

@@ -1,0 +1,6 @@
+{{- /* Start section: git checkout of the tag, then the inner text. */ -}}
+{{- $tag := .Get "tag" | default .Page.Params.tag -}}
+<section class="card sec sec-start"><h2 class="label">{{ T "start" }}</h2>
+{{- with $tag }}{{ partial "cmd.html" (dict "text" (printf "git checkout %s" .) "page" $.Page) }}{{ end -}}
+{{- with .Inner }}<div class="sec-text">{{ . | $.Page.RenderString (dict "display" "block") }}</div>{{ end -}}
+</section>

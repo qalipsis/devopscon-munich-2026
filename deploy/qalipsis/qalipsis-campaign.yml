@@ -1,0 +1,371 @@
+# QALIPSIS campaign dashboard of the workshop. Applied by ./up.sh (deploy/qalipsis/apply-dashboard.sh).
+apiVersion: influxdata.com/v2alpha1
+kind: Dashboard
+metadata:
+  name: workshop-qalipsis-campaign
+spec:
+  name: "QALIPSIS campaign"
+  description: "Meters and events of the QALIPSIS campaigns (qalipsis-plugin-influxdb). QALIPSIS writes the timers in µs; the duration charts convert them to ms."
+  charts:
+    - kind: Xy
+      name: "Mean duration by step (ms)"
+      note: "No data: start a QALIPSIS campaign with the InfluxDB publisher."
+      noteOnEmpty: true
+      xPos: 0
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              // One point per step every 2 s (scope "period"); steps named "_…" are internal to QALIPSIS, like the pace.
+              |> filter(fn: (r) => r._measurement == "qalipsis.step-execution" and r.scope == "period" and r.status == "completed" and not (r.step =~ /^_/) and r._field == "mean")
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 1000.0}))
+              |> group(columns: ["scenario", "step"])
+              |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "p99 duration by step (ms)"
+      xPos: 6
+      yPos: 0
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "qalipsis.step-execution" and r.scope == "period" and r.status == "completed" and not (r.step =~ /^_/) and r._field =~ /^percentile_99/)
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 1000.0}))
+              |> group(columns: ["scenario", "step"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Executions by step (/s)"
+      xPos: 0
+      yPos: 3
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "executions/s"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              // Executions of each 2 s period (scope "period"), added up over 10 s and divided by 10.
+              |> filter(fn: (r) => r._measurement == "qalipsis.step-execution" and r.scope == "period" and not (r.step =~ /^_/) and r._field == "count")
+              |> group(columns: ["scenario", "step", "status"])
+              |> aggregateWindow(every: 10s, fn: sum, createEmpty: false)
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 10.0}))
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Max duration by step (ms)"
+      xPos: 6
+      yPos: 3
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "qalipsis.step-execution" and r.scope == "period" and r.status == "completed" and not (r.step =~ /^_/) and r._field == "max")
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 1000.0}))
+              |> group(columns: ["scenario", "step"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Gauges and totals"
+      xPos: 0
+      yPos: 6
+      width: 6
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "value"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement =~ /^qalipsis\./ and exists r.scenario and r.scope == "period" and (r._field == "value" or r._field == "total"))
+              |> group(columns: ["_measurement", "scenario"])
+              |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "Events by name (count per window)"
+      xPos: 6
+      yPos: 6
+      width: 6
+      height: 3
+      geom: bar
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "events"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => exists r.campaign and exists r.level and not (r._measurement =~ /^qalipsis\./))
+              |> group(columns: ["_measurement", "level"])
+              |> aggregateWindow(every: v.windowPeriod, fn: count, createEmpty: false)
+              |> yield(name: "result")
+    - kind: Xy
+      name: "End-to-end p99 (QALIPSIS, ms)"
+      note: "Needs a running QALIPSIS end-to-end campaign."
+      noteOnEmpty: true
+      xPos: 0
+      yPos: 9
+      width: 12
+      height: 3
+      geom: line
+      position: overlaid
+      hoverDimension: auto
+      legendColorizeRows: true
+      legendOpacity: 1.0
+      legendOrientationThreshold: 100000000
+      staticLegend:
+        show: true
+        colorizeRows: true
+        opacity: 1.0
+        heightRatio: 0.3
+        orientationThreshold: 100000000
+        valueAxis: y
+      xCol: _time
+      yCol: _value
+      axes:
+        - name: x
+          base: "10"
+          scale: linear
+        - name: y
+          base: "10"
+          scale: linear
+          label: "ms"
+      colors:
+        - id: c0
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#31C0F6"
+        - id: c1
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#A500A5"
+        - id: c2
+          name: Nineteen Eighty Four
+          type: scale
+          hex: "#FF7E27"
+      queries:
+        - query: |-
+            from(bucket: "workshop")
+              |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+              |> filter(fn: (r) => r._measurement == "qalipsis.end-to-end-latency" and exists r.scenario and r.scope == "period" and r._field =~ /^percentile_99/)
+              // QALIPSIS writes the timers in µs.
+              |> map(fn: (r) => ({r with _value: float(v: r._value) / 1000.0}))
+              |> group(columns: ["scenario"])
+              |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)
+              |> yield(name: "result")

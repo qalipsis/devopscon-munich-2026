@@ -1,0 +1,80 @@
+# Workshop scenarios
+
+QALIPSIS load tests for the workshop platform.
+They send orders to `ingest-service` and check what happens behind it: Kafka, the persister and PostgreSQL.
+
+This is a standalone Gradle build. It uses Gradle 8.14, the `io.qalipsis.bootstrap` Gradle plugin 0.1.6 and QALIPSIS 0.18.g.
+Plugins: HTTP, Kafka, SQL (`db-verification`), InfluxDB, and TimescaleDB (meters and events of the QALIPSIS web interface).
+
+## Requirements
+
+- No Java is needed for the workshop: `./gate.sh` runs Gradle and the scenarios in a container of
+  `eclipse-temurin:21-jdk`, which joins the Compose network of the sandbox. To run Gradle here yourself
+  (`./gradlew`, your IDE, `GATE_RUNNER=local ./gate.sh`), any Java from 8 up starts it, including 22, 25 or
+  newer: Gradle itself and the scenarios then run on JDK 21, downloaded when it is missing
+  (`gradle/gradle-daemon-jvm.properties` and the Kotlin toolchain). The pre-flight already downloads both.
+- Network access to the platform host, on these ports:
+
+  | Port | Service | Used by |
+  |---|---|---|
+  | 8081 | ingest-service (HTTP) | all scenarios except `dlq-watch` |
+  | 9094 | Kafka (external listener) | `end-to-end`, `db-verification`, `ramp`, `dlq-watch` |
+  | 5432 | PostgreSQL | `db-verification` |
+  | 8086 | InfluxDB 2 | meters and events of all scenarios, and the consumer lag read by `end-to-end`, `db-verification`, `batch` and `ramp` |
+
+The first build downloads QALIPSIS from Maven Central. Run `./gradlew build` once before the workshop, when you have internet.
+
+The scripts of the repository root (`./run.sh`, `./gate.sh`) call these tasks for you.
+
+## Run a scenario
+
+```shell
+./gradlew build            # compile the scenarios
+./gradlew run<Scenario>    # run one scenario against localhost, once the unit has added it
+```
+
+On Windows, use `gradlew.bat` instead of `./gradlew`.
+
+The scenarios arrive unit by unit: each unit tag adds the ones it runs, and the wizard says when. At this
+point there is none yet.
+
+## Configuration
+
+Give a value with `-P<key>=<value>`:
+
+```shell
+./gradlew runEndToEnd -Pworkshop.rate=150 -Pworkshop.duration=60s -Pworkshop.e2e.p99=1s
+```
+
+Or with an environment variable: `workshop.e2e.p99` becomes `WORKSHOP_E2E_P99`.
+Durations use a unit: `500ms`, `30s`, `2m`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `workshop.host` | `localhost` | Host of the platform |
+| `workshop.ingest.url` | `http://<workshop.host>:8081` | URL of the ingest service |
+| `workshop.kafka.bootstrap` | `<workshop.host>:9094` | Kafka bootstrap servers |
+| `workshop.db.host` | `<workshop.host>` | PostgreSQL host (`db-verification`) |
+| `workshop.db.port` | `5432` | PostgreSQL port (`db-verification`) |
+| `workshop.rate` | `100` (`db-verification`: `50`, `batch`: `10`, when run without `gate.env`) | Orders per second. `./run.sh` and `./gate.sh` pass the value of `gate.env` to every scenario (new orders start at this rate, even when the platform slows down). For `batch`: requests per second. `rate` × `duration` must stay ≤ 30 000: one minion per order, and the campaign accepts at most 30 000 minions (`qalipsis.yml`), so 500 orders/s for 60 s |
+| `workshop.duration` | `60s` | Duration of the load |
+| `workshop.http.p99` | `200ms` (`batch`: `1s`) | Gate: maximum HTTP p99 |
+| `workshop.e2e.p99` | `2s` | Gate: maximum end-to-end p99 |
+| `workshop.e2e.timeout` | `30s` | Maximum time to wait for the `orders.persisted` event of an order |
+| `workshop.batch.size` | `50` | Orders per batch request |
+| `workshop.ramp.start` | `100` | First rate of `ramp` |
+| `workshop.ramp.step` | `100` | Rate added at each step of `ramp` |
+| `workshop.ramp.max` | `400` | Last rate of `ramp`. The persister handles at most about 300 orders/s, so the knee is in the range |
+| `workshop.ramp.hold` | `10s` | Duration of each step of `ramp`. The sum of the rates x hold must stay at or below 30 000. |
+| `workshop.max.minions` | `100` | `http-max`: minions sending orders back to back; the rate follows from the latency |
+| `workshop.dlq.count` | `100` | Number of DLQ records after which `dlq-watch` stops |
+| `workshop.db.user` | `workshop` | PostgreSQL user |
+| `workshop.db.password` | `workshop` | PostgreSQL password (`POSTGRES_PASSWORD` in `deploy/.env`) |
+| `workshop.influx.enabled` | `true` | Publish meters and events to InfluxDB |
+| `workshop.influx.user` | `workshop` | InfluxDB user |
+| `workshop.influx.password` | (empty) | InfluxDB password |
+| `workshop.influx.url` | `http://<workshop.host>:8086` | URL of InfluxDB |
+| `workshop.kafka.max-lag` | `500` | Gate: maximum number of orders waiting in Kafka for the persister (`end-to-end`, `db-verification`, `batch`) |
+
+The other QALIPSIS settings are in `qalipsis.yml`.
+

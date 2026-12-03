@@ -1,0 +1,24 @@
+{{ $w := hugo.Data.workshop }}
+<header class="topbar">
+  <button class="icon-btn menu-btn" type="button" aria-controls="rail" aria-expanded="false" data-action="menu" aria-label="Pages">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <a class="brand" href="{{ site.Home.RelPermalink }}">
+    <span class="brand-text"><strong>{{ $w.title }}</strong><span>{{ $w.event }}</span></span>
+  </a>
+  <div class="progress" aria-label="Progress">
+    <div class="progress-track"><div class="progress-bar" data-progress-bar></div></div>
+    <span class="progress-count" data-progress-count>0 / 0</span>
+  </div>
+  {{ with site.GetPage "poll" }}
+  <a class="btn btn-outlined poll-link" href="{{ .RelPermalink }}" aria-label="{{ T "poll" }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span class="btn-label">{{ T "poll" }}</span>
+  </a>
+  {{ end }}
+  <button class="icon-btn" type="button" data-action="theme" aria-label="Light or dark">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>
+  </button>
+  <button class="btn btn-outlined" type="button" data-action="settings" aria-label="{{ T "settings" }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="btn-label">{{ T "settings" }}</span>
+  </button>
+</header>

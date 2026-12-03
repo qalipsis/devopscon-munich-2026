@@ -1,0 +1,13 @@
+{{ define "main" }}
+{{- $kind := .Params.pageKind -}}
+{{- if eq $kind "conclusion" -}}
+  {{ partial "conclusion.html" . }}
+{{- else if eq $kind "poll" -}}
+  {{ partial "poll.html" . }}
+{{- else if $kind -}}
+  {{ partial "unit.html" . }}
+{{- else -}}
+  <header class="page-head"><h1>{{ .Title }}</h1></header>
+  <div class="prose">{{ .Content }}</div>
+{{- end -}}
+{{ end }}

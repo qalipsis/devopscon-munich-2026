@@ -1,0 +1,31 @@
+{{ define "main" }}
+{{- $b := index hugo.Data.workshop.blocks (sub .Params.block 1) -}}
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+<header class="page-head block-head accent-{{ $b.accent }}">
+  <p class="eyebrow">Block {{ $b.number }} · {{ $b.minutes }} min</p>
+  <h1>{{ $b.title }}</h1>
+</header>
+<section class="card sec sec-why">
+  <h2 class="label">Why</h2>
+  <p>{{ $b.why | markdownify }}</p>
+</section>
+<section class="card sec sec-end">
+  <h2 class="label">At the end</h2>
+  <p>{{ $b.end | markdownify }}</p>
+</section>
+<section class="card sec sec-units">
+  <h2 class="label">Units</h2>
+  <ol class="unit-list">
+  {{- range $seq }}{{ if and (eq .block $b.number) (in (slice "exercise" "worksheet" "discussion") .kind) }}
+    <li><a href="{{ .page.RelPermalink }}" data-uid="{{ .uid }}"><span class="mark" aria-hidden="true"></span><span>{{ .label }}</span></a>
+      <span class="meta">{{ .minutes }} min{{ with .tag }} · <code>{{ . }}</code>{{ end }}{{ if .optional }} · <span class="chip chip-small">{{ T "optional" }}</span>{{ end }}</span></li>
+  {{- end }}{{ end }}
+  </ol>
+</section>
+{{ with $b.needs }}
+<section class="card sec sec-needs">
+  <h2 class="label">Needs</h2>
+  <p>{{ . | markdownify }}</p>
+</section>
+{{ end }}
+{{ end }}

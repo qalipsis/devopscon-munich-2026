@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ site.Language.Locale | default "en" }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}{{ hugo.Data.workshop.title }}</title>
+  {{- with site.Params.logo }}<link rel="icon" href="{{ . | relURL }}">{{ end }}
+  {{- $css := resources.Get "css/wizard.css" | minify }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}">
+  <script>
+    {{- /* Theme before the first paint, so a dark page never flashes white. */ -}}
+    try { var t = localStorage.getItem({{ printf "%s:theme" site.Params.storageKey }}); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body class="kind-{{ .Params.pageKind | default (cond .IsHome "welcome" "plain") }}">
+  <a class="skip" href="#main">Skip to the content</a>
+  {{ partial "topbar.html" . }}
+  <div class="layout">
+    {{ partial "rail.html" . }}
+    <main id="main" tabindex="-1">
+      <div class="column">
+        {{ block "main" . }}{{ end }}
+        {{ partial "actions.html" . }}
+      </div>
+    </main>
+  </div>
+  {{ partial "settings.html" . }}
+  {{ partial "page-data.html" . }}
+  <script src="{{ "tracking.js" | relURL }}"></script>
+  {{- $js := resources.Get "js/wizard.js" | js.Build (dict "minify" true "target" "es2018") }}
+  <script src="{{ $js.RelPermalink }}"></script>
+</body>
+</html>

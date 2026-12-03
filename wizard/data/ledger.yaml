@@ -1,0 +1,16 @@
+# The gate checklist (worksheets/gate-checklist.md) as data. The checklist form, the conclusion tables and the
+# gate.env generator read it.
+#
+#   unit       what is typed: ms, count or rate (orders/s)
+#   bound      max: the threshold may not be below the measurement; min: not above it;
+#              zero: the threshold is always 0; none: counted only, no threshold
+#   key        line of gate.env written from the threshold, when there is one
+#   caps       line of gate.env that must stay below the threshold; never written: the gate keeps the rate of
+#              the measurements of lines 1 to 3, or they would no longer fit
+lines:
+  - { line: 1, signal: "HTTP p99 of POST /orders", unit: ms, bound: max, scenario: http-only, key: workshop.http.p99, default: 200 }
+  - { line: 2, signal: "End-to-end p99 (POST → persisted)", unit: ms, bound: max, scenario: end-to-end, key: workshop.e2e.p99, default: 2000 }
+  - { line: 3, signal: "Consumer lag of group persister", unit: count, bound: max, scenario: "end-to-end, db-verification, batch", key: workshop.kafka.max-lag, default: 500 }
+  - { line: 4, signal: "Rows missing or wrong in PostgreSQL", unit: count, bound: zero, scenario: db-verification }
+  - { line: 5, signal: "Orders in the dead-letter topic", unit: count, bound: none, scenario: end-to-end }
+  - { line: 6, signal: "Rate at the knee (ramp)", unit: rate, bound: min, scenario: ramp, caps: workshop.rate, default: 100 }

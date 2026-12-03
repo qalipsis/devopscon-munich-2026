@@ -1,0 +1,16 @@
+{{- /* What wizard.js needs, as JSON. Links stay in the DOM (data-uid), so they are relative for file://. */ -}}
+{{- $w := hugo.Data.workshop -}}
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+{{- $pages := slice -}}
+{{- range $seq }}{{ $pages = $pages | append (dict "uid" .uid "label" .label "kind" .kind "block" .block "optional" .optional) }}{{ end -}}
+{{- $pos := partial "position.html" . -}}
+{{- $cur := "" }}{{ with $pos.current }}{{ $cur = .uid }}{{ end -}}
+{{- $data := dict
+    "storageKey" site.Params.storageKey
+    "wizard" $w.wizard
+    "version" (os.Getenv "HUGO_WIZARD_VERSION" | default "dev")
+    "current" $cur
+    "pages" $pages
+    "services" $w.services
+    "ledger" hugo.Data.ledger.lines -}}
+<script id="wizard-data" type="application/json">{{ $data | jsonify | safeJS }}</script>

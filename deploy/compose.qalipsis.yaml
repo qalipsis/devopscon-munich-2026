@@ -1,0 +1,73 @@
+# QALIPSIS for the workshop, on top of the platform files (compose.yaml, compose.observability.yaml),
+# which come from workshop-platform and know nothing about QALIPSIS.
+#
+#   qalipsis           QALIPSIS with the scenarios and the web interface (http://localhost:8400), for block 1
+#   qalipsis-db-init   one-shot: creates the database of QALIPSIS before it starts
+#   loadtest           one campaign, one exit code: started by ./run.sh only (profile "loadtest")
+
+x-qalipsis: &qalipsis
+  image: ${QALIPSIS_IMAGE:-ghcr.io/qalipsis/devopscon-munich-2026-qalipsis:latest}
+  # Liquibase prints the hypertable change sets as SEVERE, although they fail as expected: see the file.
+  volumes:
+    - ./qalipsis/jul.properties:/app/jul.properties:ro
+  environment: &qalipsis-env
+    WORKSHOP_DB_USER: ${POSTGRES_USER:-workshop}
+    WORKSHOP_DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+    WORKSHOP_INFLUX_PASSWORD: ${INFLUX_WORKSHOP_PASSWORD:-}
+    DATASOURCE_PASSWORD: ${QALIPSIS_PG_PASSWORD:-}
+    JAVA_OPTS: -Djava.util.logging.config.file=/app/jul.properties
+
+services:
+  qalipsis-db-init:
+    image: ${POSTGRES_IMAGE:-postgres:18}
+    restart: "no"
+    entrypoint: ["/bin/bash", "/init/init-db.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-workshop}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      QALIPSIS_PG_PASSWORD: ${QALIPSIS_PG_PASSWORD:-}
+    volumes:
+      - ./qalipsis/init-db.sh:/init/init-db.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  qalipsis:
+    <<: *qalipsis
+    mem_limit: 1g
+    restart: unless-stopped
+    ports:
+      # The web interface has no login: only this machine can open it.
+      - "127.0.0.1:8400:8400"
+    environment:
+      <<: *qalipsis-env
+      QALIPSIS_MAX_HEAP: 640m
+      QALIPSIS_MIN_HEAP: 256m
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      qalipsis-db-init:
+        condition: service_completed_successfully
+      influxdb:
+        condition: service_healthy
+      ingest-service:
+        condition: service_started
+      persister-service:
+        condition: service_started
+
+  loadtest:
+    <<: *qalipsis
+    profiles: ["loadtest"]
+    mem_limit: 768m
+    environment:
+      <<: *qalipsis-env
+      QALIPSIS_MAX_HEAP: 512m
+      QALIPSIS_MIN_HEAP: 256m
+    depends_on:
+      qalipsis-db-init:
+        condition: service_completed_successfully
+      ingest-service:
+        condition: service_started
+      persister-service:
+        condition: service_started

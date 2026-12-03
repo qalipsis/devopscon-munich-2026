@@ -1,0 +1,62 @@
+# The performance gate, as a pipeline job.
+#
+# It builds the scenario from source and runs it against the workshop platform. The campaign
+# verdict is the exit code of the job: a breached threshold fails the build.
+#
+# The thresholds live in gate.env, next to this file. The job never hard-codes a number:
+# change the checklist, and the gate changes with it.
+#
+# Locally: ./gate-ci.sh runs this very file with act, in a container that joins the Compose network
+# of the sandbox started by ./up.sh. The job then reaches the platform by service name, so nothing
+# here depends on the operating system of the laptop.
+name: Performance gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      settings:
+        description: 'Thresholds for this run, e.g. "workshop.e2e.p99=1s workshop.rate=150"'
+        required: false
+        default: ''
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    name: End-to-end gate
+    # A push or a pull request runs the gate only where a platform answers: set the repository variable
+    # WORKSHOP_HOST. Without it, a hosted runner has no platform to test, so the job is skipped, not failed.
+    # A manual run, which is how ./gate-ci.sh starts it, always runs.
+    if: github.event_name == 'workflow_dispatch' || vars.WORKSHOP_HOST != ''
+    runs-on: ubuntu-latest
+    env:
+      # Java 21 is installed below: Gradle starts on it, and the Kotlin toolchain finds the JDK it needs.
+      GATE_RUNNER: local
+      # Address of the platform as seen from the runner. On a hosted runner, point this at the
+      # environment the pipeline deploys to, or start the sandbox as a service of the job.
+      # Under act, WORKSHOP_NETWORK=true is passed instead, and the service names answer.
+      WORKSHOP_HOST: ${{ vars.WORKSHOP_HOST || 'localhost' }}
+      POSTGRES_PASSWORD: ${{ secrets.WORKSHOP_DB_PASSWORD }}
+      INFLUX_WORKSHOP_PASSWORD: ${{ secrets.WORKSHOP_INFLUX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Run the gate
+        run: ./gate.sh end-to-end ${{ inputs.settings }}
+
+      - name: Keep the report
+        if: always()
+        # The verdict is the step above: a report that cannot be kept must not turn a passing gate red.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-gate-report
+          path: reports/
+          if-no-files-found: warn

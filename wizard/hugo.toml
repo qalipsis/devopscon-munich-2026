@@ -1,0 +1,46 @@
+# The attendee wizard of the workshop. The pages come from data/workshop.yaml and units/*.md, through the
+# content adapter content/_content.gotmpl; the look and the behaviour from themes/workshop-wizard.
+#
+# Served by the Hugo image of the Compose service "wizard" (deploy/compose.wizard.yaml), started by ./up.sh,
+# with live reload, on http://localhost:1313. ./up.sh wizard starts it alone. Nothing to install.
+baseURL = "/"
+title = "Green API, lagging consumers"
+locale = "en"
+theme = "workshop-wizard"
+disableKinds = ["taxonomy", "term", "RSS", "sitemap", "404"]
+# Links between pages stay relative and every page is a file: the site opens from disk (file://).
+relativeURLs = true
+uglyURLs = true
+enableRobotsTXT = false
+
+[params]
+  # Key of everything the browser keeps (progress, checklist, worksheet, settings, tracking queue).
+  # A new workshop takes a new key, so two wizards opened in one browser never mix.
+  storageKey = "devopscon-munich-2026"
+  logo = "img/logo.svg"
+  privacy = "privacy"
+
+[outputs]
+  home = ["html", "manifest"]
+
+[outputFormats.manifest]
+  mediaType = "application/json"
+  baseName = "manifest"
+  isPlainText = true
+  notAlternative = true
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[markup.highlight]
+  noClasses = false
+
+# Files of the repository the pages show ({{< file >}}, the gate.env of unit 5.1), read at build time, so the
+# wizard never shows a copy that drifted from the repository.
+[[module.mounts]]
+  source = "assets"
+  target = "assets"
+[[module.mounts]]
+  source = ".."
+  target = "assets/repo"
+  files = ["gate.env", ".github/workflows/*.yml", "worksheets/*.md", "scenarios/src/**/*.kt"]

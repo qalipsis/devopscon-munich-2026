@@ -1,0 +1,21 @@
+{{- /* The structure of the wizard, uploaded by the presenter to the workshop tracker. */ -}}
+{{- $w := hugo.Data.workshop -}}
+{{- $seq := partialCached "sequence.html" . "seq" -}}
+{{- $groups := slice (dict "id" "welcome" "title" $w.welcome.title "units" (slice (dict "id" "welcome" "title" $w.welcome.title "kind" "welcome" "optional" false "minutes" $w.welcome.minutes))) -}}
+{{- range $b := $w.blocks -}}
+  {{- $units := slice -}}
+  {{- range $seq }}{{ if eq .block $b.number }}{{ $units = $units | append (dict "id" .uid "title" .title "kind" .kind "optional" .optional "minutes" .minutes) }}{{ end }}{{ end -}}
+  {{- $groups = $groups | append (dict "id" $b.id "title" $b.title "units" $units) -}}
+{{- end -}}
+{{- $groups = $groups | append (dict "id" "poll" "title" $w.poll.title "units" (slice (dict "id" "poll" "title" $w.poll.title "kind" "poll" "optional" false "minutes" $w.poll.minutes))) -}}
+{{- $questions := slice -}}
+{{- range $q := $w.pollQuestions -}}
+  {{- $q2 := $q -}}
+  {{- if eq $q.options "units" -}}
+    {{- $opts := slice -}}
+    {{- range $seq }}{{ if in (slice "exercise" "worksheet" "discussion") .kind }}{{ $opts = $opts | append (dict "code" .uid "text" .label) }}{{ end }}{{ end -}}
+    {{- $q2 = merge $q (dict "options" $opts) -}}
+  {{- end -}}
+  {{- $questions = $questions | append $q2 -}}
+{{- end -}}
+{{- dict "wizard" $w.wizard "version" (os.Getenv "HUGO_WIZARD_VERSION" | default "dev") "title" $w.title "blocks" $groups "poll" $questions | jsonify (dict "indent" "  ") -}}

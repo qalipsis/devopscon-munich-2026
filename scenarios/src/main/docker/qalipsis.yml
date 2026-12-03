@@ -1,0 +1,122 @@
+# QALIPSIS configuration of the Docker image (deploy/compose.yaml, service "qalipsis").
+# Same as ../../../qalipsis.yml, but QALIPSIS reaches the services by their container names.
+# Secrets come from environment variables set by compose (WORKSHOP_DB_PASSWORD, WORKSHOP_INFLUX_PASSWORD, DATASOURCE_PASSWORD).
+
+workshop:
+  ingest:
+    url: http://ingest-service:8081
+  kafka:
+    # Internal listener: the external one (9094) advertises the LAN address.
+    bootstrap: kafka:9092
+  db:
+    host: postgres
+    port: 5432
+  # Read by the scenarios for the consumer lag. Without it, they would look for InfluxDB on localhost, inside
+  # this container, and the gate on the lag would never be checked.
+  influx:
+    url: http://influxdb:8086
+
+# Database of QALIPSIS itself (campaigns, reports, data series). The password comes from DATASOURCE_PASSWORD.
+datasource:
+  host: postgres
+  port: 5432
+  database: qalipsis
+  schema: qalipsis
+  username: qalipsis
+  pool:
+    min: 2
+    max: 8
+
+campaign:
+  # Time between the start of the campaign and the first minion.
+  # The Kafka consumers need it to join their group before the first order is sent.
+  start-offset: 5s
+  configuration:
+    validation:
+      # Every campaign is stopped after 5 minutes at the latest.
+      max-execution-duration: PT5M
+      # One minion per order: 30 000 allows 500 orders/s for 60 s. Keep it equal to MAX_MINIONS of Steps.kt.
+      max-minions-count: 30000
+
+logging:
+  console: true
+  root: WARN
+  level:
+    io.qalipsis: INFO
+
+# Meters and events go to InfluxDB (dashboards) and to the database "qalipsis" (data series of the GUI).
+# The TimescaleDB plugin also works on plain PostgreSQL. Credentials of the role "qalipsis" (DATASOURCE_PASSWORD).
+meters:
+  export:
+    enabled: true
+    campaign-step: PT2S
+    timer:
+      percentiles: [ 50.0, 95.0, 99.0 ]
+    influxdb:
+      enabled: true
+      url: http://influxdb:8086
+      org: qalipsis
+      bucket: workshop
+      user-name: workshop
+      password: ${workshop.influx.password:}
+    timescaledb:
+      enabled: true
+      host: postgres
+      port: 5432
+      database: qalipsis
+      schema: meters
+      username: qalipsis
+      password: ${datasource.password}
+  provider:
+    timescaledb:
+      enabled: true
+      host: postgres
+      port: 5432
+      database: qalipsis
+      schema: meters
+      username: qalipsis
+      password: ${datasource.password}
+      # Small pools: PostgreSQL accepts 50 connections for the whole platform.
+      min-size: 1
+      max-size: 2
+      # Meter stats refresher: lists the meter names, fields and tags offered when configuring data series.
+      # Defaults (first run after 1 min, then every 5 min, meters older than 5 min) are too slow for a workshop.
+      metadata:
+        enabled: true
+        initial-delay: PT10S
+        refresh-delay: PT30S
+        min-age: PT30S
+
+events:
+  root: WARN
+  export:
+    enabled: true
+    influxdb:
+      enabled: true
+      url: http://influxdb:8086
+      org: qalipsis
+      bucket: workshop
+      username: workshop
+      password: ${workshop.influx.password:}
+      linger-period: PT2S
+    timescaledb:
+      enabled: true
+      host: postgres
+      port: 5432
+      database: qalipsis
+      schema: events
+      username: qalipsis
+      password: ${datasource.password}
+      linger-period: PT2S
+  provider:
+    timescaledb:
+      enabled: true
+      host: postgres
+      port: 5432
+      database: qalipsis
+      schema: events
+      username: qalipsis
+      password: ${datasource.password}
+      # Small pools: PostgreSQL accepts 50 connections for the whole platform.
+      min-size: 1
+      max-size: 2
